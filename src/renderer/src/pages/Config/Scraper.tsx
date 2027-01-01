@@ -18,6 +18,7 @@ import {
 import { useConfigState } from '~/hooks'
 import { cn } from '~/utils'
 import { BangumiAuth } from './BangumiAuth'
+import { D2fanSettings } from './D2fanSettings'
 
 const DEFAULT_FIELD_SOURCE = '__default__'
 
@@ -166,6 +167,16 @@ export function Scraper(): React.JSX.Element {
                 description={t('scraper.common.cacheDescriptionImagesDescription')}
               />
             </div>
+
+            <div className={cn('space-y-4')}>
+              <ConfigItem
+                hookType="config"
+                path="game.scraper.common.fetchCharactersOnAdd"
+                title={t('scraper.common.fetchCharactersOnAdd')}
+                controlType="switch"
+                description={t('scraper.common.fetchCharactersOnAddDescription')}
+              />
+            </div>
           </div>
 
           {/* Per-field data sources */}
@@ -276,6 +287,9 @@ export function Scraper(): React.JSX.Element {
               />
             </div>
           </div>
+
+          {/* 2DFan Settings */}
+          <D2fanSettings />
         </div>
       </CardContent>
     </Card>

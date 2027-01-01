@@ -456,6 +456,8 @@
       "fetchScoreOnAddDescription": "Try to fetch a score from the selected data source when adding a game and record its source.",
       "cacheDescriptionImages": "Cache Description Images",
       "cacheDescriptionImagesDescription": "Download and cache images in game descriptions locally for offline viewing and faster loading",
+      "fetchCharactersOnAdd": "Scrape characters when adding games",
+      "fetchCharactersOnAddDescription": "Merge character information when adding a game: Bangumi is primary (character list, relation, CV, avatar, original summary), YMGal supplements Chinese introductions and aliases, and 2DFan supplements Chinese character introductions.",
       "fieldDataSources": {
         "title": "Field Scraping Sources",
         "description": "Choose a scraping source for each field individually. \"Follow default\" keeps the source selected for the current operation; if the configured source is unavailable or returns no data, the app falls back automatically.",
@@ -574,13 +576,32 @@
       "findIdInName": "Detect DLsite ID from Folder Name",
       "findIdInNameDescription": "When enabled, the app will prioritize extracting the DLsite work ID (e.g., RJ123456) from the folder name to fetch game information."
     },
+    "d2fan": {
+      "title": "2DFan Settings",
+      "baseUrl": "Site Domain",
+      "baseUrlDescription": "2DFan or a mirror site address, such as https://2dfan.com or https://acgfan.top",
+      "baseUrlPlaceholder": "https://2dfan.com",
+      "cookie": "Login Cookie",
+      "cookieDescription": "After logging in to 2DFan, copy the Cookie request header from browser developer tools (or paste only the _project_hgc_session value). Cookies are stored only in local configuration and are not synced. Public subject pages usually work without a cookie, while some content requires login.",
+      "cookiePlaceholder": "Paste Cookie header or session value",
+      "checkLogin": "Test Login Status",
+      "checking": "Testing...",
+      "browserLogin": "Log in via Browser and Capture Cookie",
+      "browserLoggingIn": "Waiting for browser login...",
+      "loginStatus": "Login status: {{message}}",
+      "fetchFullDescription": "Fetch Full Description",
+      "fetchFullDescriptionDescription": "Fetch the full game introduction from the “Continue reading” topic pages and automatically remove character introduction sections. Character introductions are saved separately in the Characters section instead of being kept in the game description.",
+      "maxDescriptionPages": "Max Description Pages",
+      "maxDescriptionPagesDescription": "Limit the number of topic pages fetched to avoid excessive requests on abnormal pages."
+    },
     "dataSources": {
       "steam": "Steam",
       "vndb": "VNDB",
       "bangumi": "Bangumi",
       "igdb": "IGDB",
       "ymgal": "YMGal",
-      "dlsite": "DLsite"
+      "dlsite": "DLsite",
+      "d2fan": "2DFan"
     }
   },
   "database": {

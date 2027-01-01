@@ -45,6 +45,7 @@ import {
   GamePublishersList,
   GameRelatedSitesList,
   GameTagsList,
+  GameCharacter,
   ScraperCapabilities,
   ScraperIdentifier,
   SteamFormattedGameInfo
@@ -316,6 +317,9 @@ type MainIpcEvents =
         gameId?: string
       }) => string[]
 
+      'scraper:refresh-game-characters': (gameId: string) => GameCharacter[]
+      'd2fan:test-login': () => { success: boolean; loggedIn: boolean; message: string }
+      'd2fan:browser-login': () => { success: boolean; message: string }
       'bangumi:get-auth-status': () => BangumiAuthStatus
       'bangumi:start-oauth': () => { success: boolean; error?: string }
       'bangumi:cancel-oauth': () => BangumiAuthStatus

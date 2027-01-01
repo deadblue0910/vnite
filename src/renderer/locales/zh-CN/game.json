@@ -210,6 +210,7 @@
     "overview": {
       "sections": {
         "description": "简介",
+        "characters": "角色介绍",
         "tags": "标签",
         "basicInfo": "基本信息",
         "extraInfo": "附加信息",
@@ -218,6 +219,27 @@
       },
       "recommendedGames": {
         "empty": "暂无推荐游戏"
+      },
+      "characters": {
+        "empty": "暂无角色信息，可将鼠标移到右上角刷新",
+        "refresh": "重新刮削角色",
+        "refreshing": "正在从 Bangumi、月幕和 2DFan 刮削角色…",
+        "refreshSuccess": "角色信息已更新",
+        "refreshError": "角色刮削失败：{{message}}",
+        "cv": "CV",
+        "aliases": "别名",
+        "birthday": "生日",
+        "gender": "性别",
+        "chineseIntroduction": "中文介绍",
+        "twodfanIntroduction": "2DFan 角色介绍",
+        "originalIntroduction": "Bangumi 原文介绍",
+        "fromSource": "来自 {{source}}",
+        "noIntroduction": "暂无角色介绍",
+        "sources": {
+          "bangumi": "Bangumi",
+          "ymgal": "月幕 YMGal",
+          "2dfan": "2DFan"
+        }
       },
       "description": {
         "empty": "暂无简介",
@@ -810,6 +832,7 @@
       "tags": "标签",
       "relatedSites": "相关网站",
       "extra": "附加信息",
+      "characters": "角色",
       "cover": "封面",
       "background": "背景",
       "logo": "徽标",

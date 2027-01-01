@@ -1,8 +1,9 @@
 import { METADATA_EXTRA_PREDEFINED_KEYS } from '@appTypes/models'
-import { GameList, GameMetadata } from '@appTypes/utils'
+import { GameCharacter, GameList, GameMetadata, ScraperIdentifier } from '@appTypes/utils'
 import * as cheerio from 'cheerio'
 import { isHttpError, logScraperError } from '../../errors'
 import { createScraperFetch, readScraperJson } from '../../request'
+import { mapWithConcurrency } from '../../services/characterUtils'
 import { getGameBackgroundsFromVNDB, getGameCoverFromVNDB } from '../vndb/api'
 import {
   GameDetailResponse,
@@ -10,7 +11,11 @@ import {
   Organization,
   OrganizationResponse,
   TokenResponse,
+  YMGalCharacterDetail,
+  YMGalCharacterRef,
+  YMGalCharacterResponse,
   YMGalGameStructuredData,
+  YMGalPersonResponse,
   YMGalResponse
 } from './types'
 
@@ -268,6 +273,109 @@ export async function getGameCoverByName(gameName: string): Promise<string> {
     value: gameName
   })
   return covers[0] || ''
+}
+
+const KANA_REGEX = /[\u3040-\u30ff]/
+
+function getYMGalExtensionNames(detail: {
+  extensionName?: Array<{ name: string; type?: string; desc?: string }>
+}): string[] {
+  return Array.from(
+    new Set(
+      (detail.extensionName || [])
+        .map((entry) => entry.name?.trim())
+        .filter((value): value is string => Boolean(value))
+    )
+  )
+}
+
+function normalizeYMGalBirthday(value: string | undefined): string | undefined {
+  if (!value) return undefined
+  const match = value.match(/^\d{4}-(\d{2})-(\d{2})$/)
+  if (match) {
+    return `${match[1]}-${match[2]}`
+  }
+  return value
+}
+
+function mapYMGalPosition(position: number | undefined): string | undefined {
+  if (position === 1) return '主角'
+  if (position === 2) return '配角'
+  return undefined
+}
+
+export async function getYMGalCharacters(identifier: ScraperIdentifier): Promise<GameCharacter[]> {
+  const gameId =
+    identifier.type === 'id' ? identifier.value : (await searchYMGalGames(identifier.value))[0]?.id
+  if (!gameId) return []
+
+  let data: GameDetailResponse
+  try {
+    data = await fetchYMGal<GameDetailResponse>('/open/archive', { gid: gameId })
+  } catch (error) {
+    if (isHttpError(error, 404)) return []
+    throw error
+  }
+
+  const characterRefs = data.game.characters || []
+  if (characterRefs.length === 0) return []
+
+  const personCache = new Map<number, string>()
+
+  async function resolveCvName(cvId: number | undefined): Promise<string | undefined> {
+    if (!cvId) return undefined
+    if (personCache.has(cvId)) return personCache.get(cvId)
+    try {
+      const personData = await fetchYMGal<YMGalPersonResponse>('/open/archive', {
+        pid: String(cvId)
+      })
+      const name = personData.person?.name?.trim() || personData.person?.chineseName?.trim()
+      if (name) personCache.set(cvId, name)
+      return name || undefined
+    } catch (error) {
+      logScraperError(error, 'YMGal', `character voice actor ${cvId}`, 'warn')
+      return undefined
+    }
+  }
+
+  return await mapWithConcurrency(
+    characterRefs,
+    4,
+    async (ref: YMGalCharacterRef, index: number): Promise<GameCharacter | null> => {
+      let detail: YMGalCharacterDetail
+      try {
+        const result = await fetchYMGal<YMGalCharacterResponse>('/open/archive', {
+          cid: String(ref.cid)
+        })
+        detail = result.character
+      } catch (error) {
+        if (isHttpError(error, 404)) return null
+        throw error
+      }
+
+      const extensionNames = getYMGalExtensionNames(detail)
+      const reading = extensionNames.find((value) => KANA_REGEX.test(value))
+      const cvName = await resolveCvName(ref.cvId)
+      const introduction = detail.introduction?.trim() || undefined
+
+      return {
+        id: `ymgal-${detail.cid}`,
+        name: detail.name?.trim() || detail.chineseName?.trim() || `YMGal #${detail.cid}`,
+        nameCn: detail.chineseName?.trim() || undefined,
+        aliases: extensionNames,
+        reading,
+        relation: mapYMGalPosition(ref.characterPosition),
+        cv: cvName ? [cvName] : [],
+        descriptionZh: introduction,
+        descriptionZhSource: introduction ? 'ymgal' : undefined,
+        birthday: normalizeYMGalBirthday(detail.birthday),
+        avatarUrl: detail.mainImg || undefined,
+        sources: ['ymgal'],
+        sourceIds: { ymgal: String(detail.cid) },
+        order: index
+      }
+    }
+  ).then((characters) => characters.filter((item): item is GameCharacter => item !== null))
 }
 
 export async function checkYMGalExists(gameId: string): Promise<boolean> {

@@ -1,11 +1,18 @@
 import { METADATA_EXTRA_PREDEFINED_KEYS } from '@appTypes/models'
-import { GameList, GameMetadata, ScraperIdentifier } from '@appTypes/utils'
+import { GameCharacter, GameList, GameMetadata, ScraperIdentifier } from '@appTypes/utils'
 import i18next from 'i18next'
 import { isHttpError } from '../../errors'
 import { createScraperFetch, readScraperJson } from '../../request'
+import { mapWithConcurrency } from '../../services/characterUtils'
 import { getGameBackgroundsFromVNDB } from '../vndb/api'
 import { bangumiAuthManager } from './auth'
-import { BangumiSearchResult, BangumiSubject } from './types'
+import {
+  BangumiCharacterDetail,
+  BangumiCharacterListResponse,
+  BangumiCharacterListItem,
+  BangumiSearchResult,
+  BangumiSubject
+} from './types'
 
 const fetch = createScraperFetch()
 
@@ -314,6 +321,126 @@ export async function getGameCover(gameId: string): Promise<string> {
     if (isHttpError(error, 404)) return ''
     throw error
   }
+}
+
+const KANA_REGEX = /[\u3040-\u30ff]/
+
+function getCharacterInfoboxValues(
+  infobox: BangumiCharacterDetail['infobox'],
+  keys: string[]
+): string[] {
+  if (!infobox) return []
+  const values: string[] = []
+  for (const item of infobox) {
+    if (!keys.includes(item.key) || item.value === undefined || item.value === null) continue
+    if (typeof item.value === 'string') {
+      const trimmed = item.value.trim()
+      if (trimmed) values.push(trimmed)
+    } else if (Array.isArray(item.value)) {
+      for (const entry of item.value) {
+        if (typeof entry === 'string') {
+          if (entry.trim()) values.push(entry.trim())
+        } else if (entry && typeof entry === 'object') {
+          const record = entry as Record<string, unknown>
+          const value = record.v ?? record.value ?? Object.values(record)[0]
+          if (typeof value === 'string' && value.trim()) values.push(value.trim())
+        }
+      }
+    }
+  }
+  return Array.from(new Set(values))
+}
+
+function formatCharacterBirthday(detail: BangumiCharacterDetail): string | undefined {
+  if (detail.birth_mon) {
+    const month = String(detail.birth_mon).padStart(2, '0')
+    if (detail.birth_day) {
+      return `${month}-${String(detail.birth_day).padStart(2, '0')}`
+    }
+    return month
+  }
+  return undefined
+}
+
+export async function getBangumiCharacters(
+  identifier: ScraperIdentifier
+): Promise<GameCharacter[]> {
+  const gameId =
+    identifier.type === 'id'
+      ? identifier.value
+      : (await searchBangumiGames(identifier.value))[0]?.id
+  if (!gameId) return []
+
+  let characterList: BangumiCharacterListItem[] = []
+  try {
+    const data = await fetchBangumi<BangumiCharacterListItem[] | BangumiCharacterListResponse>(
+      `v0/subjects/${gameId}/characters`
+    )
+    characterList = Array.isArray(data) ? data : data.list || []
+  } catch (error) {
+    if (isHttpError(error, 404)) return []
+    throw error
+  }
+
+  const characters = await mapWithConcurrency(characterList, 4, async (base, index) => {
+    let detail: BangumiCharacterDetail | null = null
+    try {
+      detail = await fetchBangumi<BangumiCharacterDetail>(`v0/characters/${base.id}`)
+    } catch (error) {
+      if (!isHttpError(error, 404)) {
+        // Keep the character list entry even if one detail request fails.
+        console.warn(`[Bangumi] Failed to fetch character detail ${base.id}:`, error)
+      }
+    }
+
+    const nameCn = detail
+      ? getCharacterInfoboxValues(detail.infobox, ['简体中文名', '中文名'])[0]
+      : undefined
+    const aliases = detail ? getCharacterInfoboxValues(detail.infobox, ['别名', '別名']) : []
+    const reading = detail
+      ? getCharacterInfoboxValues(detail.infobox, [
+          '纯假名',
+          '純假名',
+          '假名',
+          '日文名',
+          '日文名（假名）'
+        ]).find((value) => KANA_REGEX.test(value))
+      : undefined
+    const genderValue = detail
+      ? getCharacterInfoboxValues(detail.infobox, ['性别', '性別'])[0] ||
+        (typeof detail.gender === 'string' ? detail.gender : undefined)
+      : undefined
+
+    const images = detail?.images || base.images
+    const avatarUrl = images?.large || images?.medium || images?.grid || images?.small || undefined
+
+    const cv = Array.from(
+      new Set(
+        (base.actors || [])
+          .map((actor) => actor.name?.trim())
+          .filter((value): value is string => Boolean(value))
+      )
+    )
+
+    return {
+      id: `bangumi-${base.id}`,
+      name: base.name || nameCn || `Bangumi #${base.id}`,
+      nameCn: nameCn || undefined,
+      aliases: aliases.filter((alias) => alias !== base.name && alias !== nameCn),
+      reading,
+      relation: base.relation || undefined,
+      cv,
+      description: detail?.summary?.trim() || undefined,
+      gender: genderValue,
+      birthday: detail ? formatCharacterBirthday(detail) : undefined,
+      avatarUrl,
+      sources: ['bangumi'],
+      sourceIds: { bangumi: String(base.id) },
+      order: index
+    } satisfies GameCharacter
+  })
+
+  return characters
 }
 
 export async function getGameCoverByName(gameName: string): Promise<string> {

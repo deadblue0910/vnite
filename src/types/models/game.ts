@@ -1,4 +1,5 @@
 import { Paths } from 'type-fest'
+import type { GameCharacter } from '../utils/scraper'
 
 export type GameMediaType = 'cover' | 'background' | 'icon' | 'logo' | 'wideCover'
 
@@ -54,10 +55,13 @@ export interface gameDoc {
     vndbId: string
     igdbId: string
     ymgalId: string
+    bangumiId: string
+    d2fanId: string
     extra: {
       key: string
       value: string[]
     }[]
+    characters: GameCharacter[]
   }
   record: {
     addDate: string
@@ -240,7 +244,10 @@ export const DEFAULT_GAME_VALUES: Readonly<gameDoc> = {
     vndbId: '',
     igdbId: '',
     ymgalId: '',
-    extra: [] as { key: string; value: string[] }[]
+    bangumiId: '',
+    d2fanId: '',
+    extra: [] as { key: string; value: string[] }[],
+    characters: [] as GameCharacter[]
   },
   record: {
     addDate: '',

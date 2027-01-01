@@ -55,6 +55,7 @@ export interface configDocs {
         fieldDataSources: FieldDataSourceConfig
         fetchScoreOnAdd: boolean
         cacheDescriptionImages: boolean
+        fetchCharactersOnAdd: boolean
       }
       vndb: {
         tagSpoilerLevel: 0 | 1 | 2
@@ -306,8 +307,16 @@ export interface BangumiAuthStatus {
   redirectUri: string
 }
 
+export interface D2fanConfig {
+  baseUrl: string
+  cookie: string
+  fetchFullDescription: boolean
+  maxDescriptionPages: number
+}
+
 export interface configLocalDocs {
   bangumi: BangumiAuthConfig
+  d2fan: D2fanConfig
   report: ReportExportOptions
   userInfo: {
     name: string
@@ -431,7 +440,8 @@ export const DEFAULT_CONFIG_VALUES: Readonly<configDocs> = {
         defaultMediaDataSource: 'google',
         fieldDataSources: {},
         fetchScoreOnAdd: false,
-        cacheDescriptionImages: false
+        cacheDescriptionImages: false,
+        fetchCharactersOnAdd: true
       },
       vndb: {
         tagSpoilerLevel: 0
@@ -618,6 +628,12 @@ export const DEFAULT_CONFIG_LOCAL_VALUES: Readonly<configLocalDocs> = {
     lastRefreshAt: 0,
     lastError: '',
     needsReauth: false
+  },
+  d2fan: {
+    baseUrl: 'https://2dfan.com',
+    cookie: '',
+    fetchFullDescription: true,
+    maxDescriptionPages: 20
   },
   report: defaultReportExportOptions,
   database: {

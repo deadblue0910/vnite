@@ -6,7 +6,8 @@ import {
   getGameScoreFromYMGal,
   checkGameExistsOnYMGal,
   getGameBackgroundsFromYMGal,
-  getGameCoverFromYMGal
+  getGameCoverFromYMGal,
+  getYMGalCharacters
 } from './api'
 
 export const ymgalProvider: ScraperProvider = {
@@ -40,5 +41,9 @@ export const ymgalProvider: ScraperProvider = {
 
   async getGameCovers(identifier: ScraperIdentifier): Promise<string[]> {
     return await getGameCoverFromYMGal(identifier)
+  },
+
+  async getGameCharacters(identifier: ScraperIdentifier) {
+    return await getYMGalCharacters(identifier)
   }
 }

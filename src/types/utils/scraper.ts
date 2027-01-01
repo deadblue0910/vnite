@@ -5,6 +5,43 @@ export type GameList = {
   developers: string[]
 }[]
 
+export type GameCharacterSource = 'bangumi' | 'ymgal' | '2dfan'
+
+export interface GameCharacter {
+  /** Stable identifier generated from the primary source. */
+  id: string
+  /** Primary display name (Bangumi name, or the best available name). */
+  name: string
+  /** Chinese localized name when available. */
+  nameCn?: string
+  aliases?: string[]
+  /** Kana reading, e.g. from 2dfan name line or Bangumi/YMGal infobox. */
+  reading?: string
+  relation?: string
+  cv: string[]
+  /** Bangumi character summary (usually Japanese). */
+  description?: string
+  /** Chinese character introduction (YMGal / 2dfan / Chinese Bangumi summary). */
+  descriptionZh?: string
+  descriptionZhSource?: GameCharacterSource
+  /** Original Chinese introduction extracted from 2dfan. */
+  description2dfan?: string
+  gender?: string
+  birthday?: string
+  /** Remote avatar URL from the primary available source. */
+  avatarUrl?: string
+  /** Local attachment path inside the game document, e.g. images/characters/bangumi-123.webp */
+  avatarAttachment?: string
+  avatarUpdatedAt?: number
+  sources: GameCharacterSource[]
+  sourceIds: {
+    bangumi?: string
+    ymgal?: string
+    d2fan?: string
+  }
+  order?: number
+}
+
 export type GameMetadata = {
   name: string
   originalName: string | null
@@ -23,6 +60,7 @@ export type GameMetadata = {
     key: string
     value: string[]
   }[]
+  characters?: GameCharacter[]
 }
 
 export type ScraperIdentifier = {
@@ -99,6 +137,7 @@ export type ScraperCapabilities =
   | 'getGameCovers'
   | 'getGameLogos'
   | 'getGameIcons'
+  | 'getGameCharacters'
 
 // Define the type for game metadata fields which can be updated
 export type GameMetadataField =
@@ -124,6 +163,9 @@ export type GameMetadataField =
   | 'relatedSites'
   | 'extra'
 
+  // Characters (merged from Bangumi / YMGal / 2DFan)
+  | 'characters'
+
   // Image resources
   | 'cover'
   | 'background'
@@ -144,6 +186,7 @@ export const AllGameMetadataUpdateFields: (GameMetadataField | GameMetadataUpdat
   'tags',
   'relatedSites',
   'extra',
+  'characters',
   'cover',
   'background',
   'logo',

@@ -12,6 +12,24 @@ import ico from 'sharp-ico'
 import { getAppTempPath } from '~/features/system'
 const upscalerProcessMutex = new Mutex()
 
+function getRemoteImageHeaders(url: string): Record<string, string> {
+  const headers: Record<string, string> = {
+    'User-Agent':
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+    Accept: 'image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8'
+  }
+  try {
+    const hostname = new URL(url).hostname.toLowerCase()
+    if (hostname === 'img.achost.top' || hostname.endsWith('.achost.top')) {
+      headers.Referer = 'https://2dfan.com/'
+      headers['Accept-Language'] = 'zh-CN,zh;q=0.9,en;q=0.8'
+    }
+  } catch {
+    // ignore invalid URLs
+  }
+  return headers
+}
+
 export async function convertToWebP(
   input: Buffer | string,
   options: { quality?: number; animated?: boolean } = {}
@@ -22,7 +40,7 @@ export async function convertToWebP(
     // Handles cases where the input is a URL
     let imageBuffer: Buffer
     if (typeof input === 'string' && input.startsWith('http')) {
-      const response = await net.fetch(input)
+      const response = await net.fetch(input, { headers: getRemoteImageHeaders(input) })
       if (!response.ok) {
         throw new Error(`Failed to fetch image: ${response.statusText}`)
       }
@@ -119,7 +137,7 @@ export async function convertToPng(input: Buffer | string): Promise<Buffer> {
     // Handles cases where the input is a URL
     let imageBuffer: Buffer
     if (typeof input === 'string' && input.startsWith('http')) {
-      const response = await net.fetch(input)
+      const response = await net.fetch(input, { headers: getRemoteImageHeaders(input) })
       if (!response.ok) {
         throw new Error(`Failed to fetch image: ${response.statusText}`)
       }
@@ -202,11 +220,9 @@ export async function downloadTempImage(url: string): Promise<string> {
     // Download file, add common browser headers
     const response = await net.fetch(url, {
       headers: {
-        'User-Agent':
-          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-        Accept: 'image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8',
+        ...getRemoteImageHeaders(url),
         'Accept-Language': 'en-US,en;q=0.9',
-        Referer: new URL(url).origin
+        Referer: getRemoteImageHeaders(url).Referer || new URL(url).origin
       }
     })
 
@@ -260,7 +276,7 @@ export async function upscaleImage(
     // Prepare input: convert to local PNG file
     let imageBuffer: Buffer
     if (typeof input === 'string' && input.startsWith('http')) {
-      const response = await net.fetch(input)
+      const response = await net.fetch(input, { headers: getRemoteImageHeaders(input) })
       if (!response.ok) {
         throw new Error(`Failed to fetch image: ${response.statusText}`)
       }

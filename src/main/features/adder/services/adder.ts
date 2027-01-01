@@ -21,6 +21,10 @@ import {
   getFieldDataSourceConfig
 } from '~/features/scraper/services/fieldDataSources'
 import { cacheDescriptionImages } from '~/features/scraper/services/descriptionImageCache'
+import {
+  cacheGameCharacterAvatars,
+  scrapeMergedCharacters
+} from '~/features/scraper/services/characters'
 import { getGameFolders, inferRootPath, selectPathDialog } from '~/utils'
 
 type SupplementalMetadataField =
@@ -190,7 +194,10 @@ export async function addGameToDB({
       ...gameDoc.metadata,
       ...metadata,
       originalName: metadata.originalName ?? '',
-      [`${dataSource}Id`]: dataSourceId
+      [`${dataSource}Id`]: dataSourceId,
+      ...(dataSource === 'bangumi' ? { bangumiId: dataSourceId } : {}),
+      ...(dataSource === 'ymgal' ? { ymgalId: dataSourceId } : {}),
+      ...(dataSource === '2dfan' ? { d2fanId: dataSourceId } : {})
     }
 
     if (playTime) {
@@ -210,6 +217,22 @@ export async function addGameToDB({
           config: fieldDataSourceConfig
         })
       : Promise.resolve(null)
+
+    const fetchCharactersOnAdd = await ConfigDBManager.getConfigValue(
+      'game.scraper.common.fetchCharactersOnAdd'
+    ).catch(() => true)
+    const charactersPromise = fetchCharactersOnAdd
+      ? scrapeMergedCharacters({
+          name: gameDoc.metadata.name,
+          originalName: gameDoc.metadata.originalName,
+          storedMetadata: gameDoc.metadata as unknown as Record<string, unknown>,
+          primaryProvider: dataSource,
+          primaryProviderId: dataSourceId
+        }).catch((error) => {
+          log.warn('[Adder] Failed to scrape game characters:', error)
+          return []
+        })
+      : Promise.resolve([])
 
     const gameLocalDoc = JSON.parse(JSON.stringify(DEFAULT_GAME_LOCAL_VALUES))
     gameLocalDoc._id = dbId
@@ -275,16 +298,19 @@ export async function addGameToDB({
       })
     }
 
-    // Fetch all image resources and the optional score in parallel
+    // Fetch all image resources, the optional score, and characters in parallel
     const imageResults = await Promise.all([
       imagePromises.covers,
       imagePromises.backgrounds,
       imagePromises.icons,
       imagePromises.logos,
-      scorePromise
+      scorePromise,
+      charactersPromise
     ])
 
-    const [covers, backgrounds, icons, logos, score] = imageResults
+    const [covers, backgrounds, icons, logos, score, characters] = imageResults
+
+    gameDoc.metadata.characters = characters
 
     if (score !== null) {
       gameDoc.record.score = score.score
@@ -358,6 +384,12 @@ export async function addGameToDB({
 
     // Execute all database operations (in parallel)
     await Promise.all(dbPromises)
+
+    if (characters.length > 0) {
+      await cacheGameCharacterAvatars(dbId, characters).catch((error) => {
+        log.warn('[Adder] Failed to cache game character avatars:', error)
+      })
+    }
 
     await cacheDescriptionImages(dbId, metadata.description)
 

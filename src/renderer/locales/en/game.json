@@ -210,6 +210,7 @@
     "overview": {
       "sections": {
         "description": "Description",
+        "characters": "Characters",
         "tags": "Tags",
         "basicInfo": "Basic Information",
         "extraInfo": "Additional Information",
@@ -218,6 +219,27 @@
       },
       "recommendedGames": {
         "empty": "No recommended games"
+      },
+      "characters": {
+        "empty": "No character information yet. Hover the section header to refresh.",
+        "refresh": "Refresh characters",
+        "refreshing": "Scraping characters from Bangumi, YMGal and 2DFan…",
+        "refreshSuccess": "Character information updated",
+        "refreshError": "Failed to scrape characters: {{message}}",
+        "cv": "CV",
+        "aliases": "Aliases",
+        "birthday": "Birthday",
+        "gender": "Gender",
+        "chineseIntroduction": "Chinese introduction",
+        "twodfanIntroduction": "2DFan character introduction",
+        "originalIntroduction": "Bangumi original introduction",
+        "fromSource": "from {{source}}",
+        "noIntroduction": "No character introduction",
+        "sources": {
+          "bangumi": "Bangumi",
+          "ymgal": "YMGal",
+          "2dfan": "2DFan"
+        }
       },
       "description": {
         "empty": "No description available",
@@ -810,6 +832,7 @@
       "tags": "Tags",
       "relatedSites": "Related Sites",
       "extra": "Additional Information",
+      "characters": "Characters",
       "cover": "Cover",
       "background": "Background",
       "logo": "Logo",

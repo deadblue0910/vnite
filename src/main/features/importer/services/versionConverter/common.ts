@@ -276,7 +276,10 @@ async function convertGame(gameId: string, gamePath: string): Promise<void> {
         vndbId: metadata.vndbId || '',
         igdbId: metadata.igdbId || '',
         ymgalId: metadata.ymgalId || '',
-        extra: []
+        bangumiId: '',
+        d2fanId: '',
+        extra: [],
+        characters: []
       },
       record: {
         addDate: record.addDate || '',
@@ -598,7 +601,8 @@ async function convertConfig(basePath: string): Promise<void> {
           defaultMediaDataSource: 'google',
           fieldDataSources: {},
           fetchScoreOnAdd: false,
-          cacheDescriptionImages: false
+          cacheDescriptionImages: false,
+          fetchCharactersOnAdd: true
         },
         vndb: {
           tagSpoilerLevel: 0

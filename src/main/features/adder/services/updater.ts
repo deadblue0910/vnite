@@ -23,6 +23,10 @@ import {
   getFieldDataSourceConfig
 } from '~/features/scraper/services/fieldDataSources'
 import { cacheDescriptionImages } from '~/features/scraper/services/descriptionImageCache'
+import {
+  cacheGameCharacterAvatars,
+  scrapeMergedCharacters
+} from '~/features/scraper/services/characters'
 
 type SupplementalMetadataField =
   | 'description'
@@ -313,6 +317,7 @@ export async function updateGameMetadata({
           'tags',
           'relatedSites',
           'extra',
+          'characters',
           'cover',
           'background',
           'logo',
@@ -344,7 +349,8 @@ export async function updateGameMetadata({
       'publishers',
       'genres',
       'platforms',
-      'relatedSites'
+      'relatedSites',
+      'characters'
     ]
 
     // Step 1: Get base metadata from the primary source
@@ -465,6 +471,9 @@ export async function updateGameMetadata({
       if (!updatedMetadata.relatedSites || updatedMetadata.relatedSites.length === 0) {
         fieldsToUpdate.push('relatedSites')
       }
+      if (!updatedMetadata.characters || updatedMetadata.characters.length === 0) {
+        fieldsToUpdate.push('characters')
+      }
     }
 
     // Update base metadata object
@@ -509,6 +518,9 @@ export async function updateGameMetadata({
 
     // Ensure ID field always exists
     updatedMetadata[`${dataSource}Id`] = dataSourceId
+    if (dataSource === 'bangumi') updatedMetadata.bangumiId = dataSourceId
+    if (dataSource === 'ymgal') updatedMetadata.ymgalId = dataSourceId
+    if (dataSource === '2dfan') updatedMetadata.d2fanId = dataSourceId
 
     // Ensure originalName is not null
     if (updateAll || fieldsToUpdate.includes('originalName')) {
@@ -934,6 +946,29 @@ export async function updateGameMetadata({
       }
     }
 
+    const shouldUpdateCharacters =
+      updateAll ||
+      fieldsToUpdate.includes('characters') ||
+      (updateMissingOnly &&
+        (!updatedMetadata.characters || updatedMetadata.characters.length === 0))
+    let mergedCharacters: Awaited<ReturnType<typeof scrapeMergedCharacters>> = []
+    if (shouldUpdateCharacters) {
+      try {
+        mergedCharacters = await scrapeMergedCharacters({
+          name: updatedMetadata.name,
+          originalName: updatedMetadata.originalName,
+          storedMetadata: updatedMetadata as unknown as Record<string, unknown>,
+          primaryProvider: dataSource,
+          primaryProviderId: dataSourceId
+        })
+        if (mergedCharacters.length > 0 || !updatedMetadata.characters?.length) {
+          updatedMetadata.characters = mergedCharacters
+        }
+      } catch (error) {
+        logScraperError(error, 'characters', 'update game characters', 'warn')
+      }
+    }
+
     // Update game document
     gameDoc.metadata = updatedMetadata
 
@@ -983,6 +1018,12 @@ export async function updateGameMetadata({
 
     // Execute all database operations in parallel
     await Promise.all(dbPromises)
+
+    if (mergedCharacters.length > 0) {
+      await cacheGameCharacterAvatars(dbId, mergedCharacters).catch((error) => {
+        log.warn('[Updater] Failed to cache game character avatars:', error)
+      })
+    }
 
     await cacheDescriptionImages(dbId, updatedMetadata.description)
   } catch (error) {

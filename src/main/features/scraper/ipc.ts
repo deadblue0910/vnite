@@ -2,8 +2,10 @@ import { GameMediaScraperField, ScraperIdentifier } from '@appTypes/utils'
 import { GameDBManager } from '~/core/database'
 import { ipcManager } from '~/core/ipc'
 import { bangumiAuthManager } from './providers/bangumi/auth'
+import { checkD2fanLogin, startD2fanBrowserLogin } from './providers/d2fan'
 import { scraperManager } from './services'
 import { cacheDescriptionImages } from './services/descriptionImageCache'
+import { refreshGameCharacters } from './services/characters'
 import { getConfiguredFieldImages, getFieldDataSourceConfig } from './services/fieldDataSources'
 import { ScraperCapabilities } from './services/types'
 
@@ -171,6 +173,18 @@ export function setupScraperIPC(): void {
       })
     }
   )
+
+  ipcManager.handle('scraper:refresh-game-characters', async (_, gameId: string) => {
+    return await refreshGameCharacters(gameId)
+  })
+
+  ipcManager.handle('d2fan:test-login', async () => {
+    return await checkD2fanLogin()
+  })
+
+  ipcManager.handle('d2fan:browser-login', async () => {
+    return await startD2fanBrowserLogin()
+  })
 
   ipcManager.handle('bangumi:get-auth-status', async () => {
     return await bangumiAuthManager.getStatus()

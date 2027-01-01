@@ -456,6 +456,8 @@
       "fetchScoreOnAddDescription": "添加游戏时，尝试从所选数据源获取评分并记录来源。",
       "cacheDescriptionImages": "缓存简介内图片到本地",
       "cacheDescriptionImagesDescription": "将游戏简介中的图片下载并缓存到本地，以实现离线查看和加快加载速度",
+      "fetchCharactersOnAdd": "添加游戏时自动刮削角色",
+      "fetchCharactersOnAddDescription": "添加游戏时合并获取角色信息：Bangumi 为主（角色列表、关系、CV、头像、原简介），月幕 YMGal 补充中文简介与别名，2DFan 补充中文角色介绍。",
       "fieldDataSources": {
         "title": "字段刮削源",
         "description": "为每个字段单独指定刮削数据源。选择“跟随默认”时沿用当前操作所选的数据源；指定源不可用或未找到内容时自动回退。",
@@ -574,13 +576,32 @@
       "findIdInName": "识别文件夹名中的DLsite ID",
       "findIdInNameDescription": "启用后，会优先从文件夹名中提取DLsite作品ID（如 RJ123456）以获取游戏信息。"
     },
+    "d2fan": {
+      "title": "2DFan 设置",
+      "baseUrl": "站点域名",
+      "baseUrlDescription": "2DFan 或其镜像站点地址，例如 https://2dfan.com 或 https://acgfan.top",
+      "baseUrlPlaceholder": "https://2dfan.com",
+      "cookie": "登录 Cookie",
+      "cookieDescription": "登录 2DFan 后从浏览器开发者工具复制 Cookie 请求头（或仅粘贴 _project_hgc_session 的值）。Cookie 仅保存在本机配置，不会同步到云端；公开条目通常无需 Cookie，部分内容需要登录。",
+      "cookiePlaceholder": "粘贴 Cookie 请求头或会话值",
+      "checkLogin": "测试登录状态",
+      "checking": "正在测试...",
+      "browserLogin": "浏览器登录并获取 Cookie",
+      "browserLoggingIn": "等待浏览器登录...",
+      "loginStatus": "登录状态：{{message}}",
+      "fetchFullDescription": "获取完整简介",
+      "fetchFullDescriptionDescription": "从“继续阅读”主题页抓取完整游戏介绍，并自动剔除角色介绍部分；角色介绍会单独保存到角色栏，不再混在游戏简介中。",
+      "maxDescriptionPages": "简介最大页数",
+      "maxDescriptionPagesDescription": "限制主题页最多抓取的页数，防止异常页面请求过多。"
+    },
     "dataSources": {
       "steam": "Steam",
       "vndb": "VNDB",
       "bangumi": "Bangumi",
       "igdb": "IGDB",
       "ymgal": "YMGal",
-      "dlsite": "DLsite"
+      "dlsite": "DLsite",
+      "d2fan": "2DFan"
     }
   },
   "database": {

@@ -30,6 +30,49 @@ interface GameDetail {
     desc: string
     empName: string
   }[]
+  characters?: YMGalCharacterRef[]
+}
+
+export interface YMGalCharacterRef {
+  cid: number
+  cvId?: number
+  characterPosition?: number
+}
+
+export interface YMGalExtensionName {
+  name: string
+  type?: string
+  desc?: string
+}
+
+export interface YMGalCharacterDetail {
+  cid: number
+  name: string
+  chineseName?: string
+  extensionName?: YMGalExtensionName[]
+  introduction?: string
+  mainImg?: string
+  gender?: number
+  birthday?: string
+  moreEntry?: Array<{
+    key: string
+    value: string
+  }>
+}
+
+export interface YMGalCharacterResponse {
+  character: YMGalCharacterDetail
+}
+
+export interface YMGalPersonDetail {
+  pid: number
+  name: string
+  chineseName?: string
+  extensionName?: YMGalExtensionName[]
+}
+
+export interface YMGalPersonResponse {
+  person: YMGalPersonDetail
 }
 
 // Game Details Response Type

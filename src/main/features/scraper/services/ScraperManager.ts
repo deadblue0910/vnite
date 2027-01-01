@@ -1,5 +1,6 @@
 import {
   FieldDataSourceConfig,
+  GameCharacter,
   GameDescriptionList,
   GameDevelopersList,
   GameExtraInfoList,
@@ -271,6 +272,28 @@ export class ScraperManager {
         error,
         this.getProvider(providerId)?.name || providerId,
         'get game icons'
+      )
+    }
+  }
+
+  public async getGameCharacters(
+    providerId: string,
+    identifier: ScraperIdentifier
+  ): Promise<GameCharacter[]> {
+    try {
+      const provider = this.getProvider(providerId)
+      if (!provider) {
+        throw new Error(`Provider '${providerId}' not found`)
+      }
+      if (!provider.getGameCharacters) {
+        throw new Error(`Provider '${providerId}' does not support getting game characters`)
+      }
+      return await provider.getGameCharacters(identifier)
+    } catch (error) {
+      throw logScraperError(
+        error,
+        this.getProvider(providerId)?.name || providerId,
+        'get game characters'
       )
     }
   }

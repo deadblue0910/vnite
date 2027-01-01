@@ -9,7 +9,8 @@ import {
   getGameBackgrounds,
   getGameBackgroundsByName,
   getGameCover,
-  getGameCoverByName
+  getGameCoverByName,
+  getBangumiCharacters
 } from './common'
 
 export const bangumiProvider: ScraperProvider = {
@@ -58,5 +59,9 @@ export const bangumiProvider: ScraperProvider = {
       coverUrl = await getGameCoverByName(identifier.value)
     }
     return coverUrl ? [coverUrl] : []
+  },
+
+  async getGameCharacters(identifier: ScraperIdentifier) {
+    return await getBangumiCharacters(identifier)
   }
 }

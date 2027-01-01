@@ -7,6 +7,7 @@ import { dlsiteProvider } from './dlsite'
 import { bangumiProvider } from './bangumi'
 import { googleProvider } from './google'
 import { erogamescapeProvider } from './erogamescape'
+import { d2fanProvider } from './d2fan'
 
 export {
   vndbProvider,
@@ -17,7 +18,8 @@ export {
   dlsiteProvider,
   bangumiProvider,
   googleProvider,
-  erogamescapeProvider
+  erogamescapeProvider,
+  d2fanProvider
 }
 
 export const builtinProviders = [
@@ -29,5 +31,6 @@ export const builtinProviders = [
   dlsiteProvider,
   bangumiProvider,
   googleProvider,
-  erogamescapeProvider
+  erogamescapeProvider,
+  d2fanProvider
 ]

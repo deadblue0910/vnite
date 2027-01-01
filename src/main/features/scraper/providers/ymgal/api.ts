@@ -8,7 +8,8 @@ import {
   getGameBackgroundsByName,
   getGameCover,
   getGameCoverByName,
-  checkYMGalExists
+  checkYMGalExists,
+  getYMGalCharacters
 } from './common'
 import { GameList, GameMetadata, ScraperIdentifier } from '@appTypes/utils'
 
@@ -60,3 +61,5 @@ export async function getGameCoverFromYMGal(identifier: ScraperIdentifier): Prom
       : await getGameCoverByName(identifier.value)
   return cover ? [cover] : []
 }
+
+export { getYMGalCharacters }
