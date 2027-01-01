@@ -7,6 +7,7 @@ import { scraperManager } from './services'
 import { cacheDescriptionImages } from './services/descriptionImageCache'
 import { refreshGameCharacters } from './services/characters'
 import { getConfiguredFieldImages, getFieldDataSourceConfig } from './services/fieldDataSources'
+import { ensureRelatedSitesForSources } from './services/sourceLinks'
 import { ScraperCapabilities } from './services/types'
 
 export function setupScraperIPC(): void {
@@ -79,9 +80,34 @@ export function setupScraperIPC(): void {
 
   ipcManager.handle(
     'scraper:apply-game-description',
-    async (_, gameId: string, description: string) => {
+    async (_, gameId: string, description: string, dataSource?: string) => {
       await GameDBManager.setGameValue(gameId, 'metadata.description', description)
       await cacheDescriptionImages(gameId, description)
+
+      if (!dataSource) return
+      const gameDoc = await GameDBManager.getGame(gameId)
+      if (!gameDoc?.metadata) return
+
+      const metadata = gameDoc.metadata as unknown as Record<string, unknown>
+      const storedId =
+        typeof metadata[`${dataSource}Id`] === 'string' &&
+        (metadata[`${dataSource}Id`] as string).trim()
+          ? (metadata[`${dataSource}Id`] as string).trim()
+          : dataSource === '2dfan' &&
+              typeof metadata.d2fanId === 'string' &&
+              metadata.d2fanId.trim()
+            ? metadata.d2fanId.trim()
+            : ''
+      const identifier: ScraperIdentifier = storedId
+        ? { type: 'id', value: storedId }
+        : { type: 'name', value: gameDoc.metadata.originalName || gameDoc.metadata.name }
+
+      const relatedSites = await ensureRelatedSitesForSources(gameDoc.metadata.relatedSites, [
+        { providerId: dataSource, identifier }
+      ])
+      if (JSON.stringify(relatedSites) !== JSON.stringify(gameDoc.metadata.relatedSites)) {
+        await GameDBManager.setGameValue(gameId, 'metadata.relatedSites', relatedSites)
+      }
     }
   )
 

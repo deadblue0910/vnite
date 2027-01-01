@@ -244,6 +244,8 @@
       },
       "description": {
         "empty": "暂无简介",
+        "expand": "展开全文",
+        "collapse": "收起简介",
         "editor": {
           "placeholder": "使用 HTML 编写简介…",
           "toolbar": {

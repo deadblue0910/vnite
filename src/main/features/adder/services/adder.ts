@@ -20,6 +20,10 @@ import {
   getConfiguredFieldImages,
   getFieldDataSourceConfig
 } from '~/features/scraper/services/fieldDataSources'
+import {
+  ensureRelatedSitesForSources,
+  type SourceUsage
+} from '~/features/scraper/services/sourceLinks'
 import { cacheDescriptionImages } from '~/features/scraper/services/descriptionImageCache'
 import {
   cacheGameCharacterAvatars,
@@ -71,12 +75,20 @@ export async function addGameToDB({
     if (baseMetadata === null) throw new Error('No matching data was found.')
 
     const primaryLookupName = baseMetadata.originalName || baseMetadata.name
+    const usedSources: SourceUsage[] = [
+      {
+        providerId: dataSource,
+        identifier: primaryIdentifier,
+        metadata: baseMetadata
+      }
+    ]
     const metadata = await applyFieldMetadataOverrides({
       primaryProvider: dataSource,
       primaryMetadata: baseMetadata,
       primaryIdentifier,
       lookupName: primaryLookupName,
-      config: fieldDataSourceConfig
+      config: fieldDataSourceConfig,
+      usedSources
     })
     const imageLookupName = metadata.originalName || metadata.name || primaryLookupName
 
@@ -124,6 +136,9 @@ export async function addGameToDB({
     }
 
     // Execute all enhancement tasks
+    const enhancementRequestFields = Array.from(
+      new Set<SupplementalMetadataField>([...enhancementFields, 'relatedSites'])
+    )
     const enhancementResult: GameMetadataAggregationResult<SupplementalMetadataField> =
       enhancementFields.length
         ? await scraperManager
@@ -132,7 +147,7 @@ export async function addGameToDB({
                 type: 'name',
                 value: metadata.originalName || metadata.name
               },
-              enhancementFields,
+              enhancementRequestFields,
               { [dataSource]: baseMetadata }
             )
             .catch((err) => {
@@ -142,48 +157,70 @@ export async function addGameToDB({
         : []
 
     // Merge fetched data into metadata
-    for (const { metadata: enhancementMetadata } of enhancementResult) {
+    const enhancementLookupName = metadata.originalName || metadata.name
+    for (const {
+      dataSource: enhancementSource,
+      metadata: enhancementMetadata
+    } of enhancementResult) {
+      let usedEnhancement = false
+
       if (
         (!metadata.description || metadata.description.trim() === '') &&
         enhancementMetadata.description
       ) {
         metadata.description = enhancementMetadata.description
+        usedEnhancement = true
       }
       if ((!metadata.tags || metadata.tags.length === 0) && enhancementMetadata.tags?.length) {
         metadata.tags = enhancementMetadata.tags
+        usedEnhancement = true
       }
       if ((!metadata.extra || metadata.extra.length === 0) && enhancementMetadata.extra?.length) {
         metadata.extra = enhancementMetadata.extra
+        usedEnhancement = true
       }
       if (
         (!metadata.developers || metadata.developers.length === 0) &&
         enhancementMetadata.developers?.length
       ) {
         metadata.developers = enhancementMetadata.developers
+        usedEnhancement = true
       }
       if (
         (!metadata.publishers || metadata.publishers.length === 0) &&
         enhancementMetadata.publishers?.length
       ) {
         metadata.publishers = enhancementMetadata.publishers
+        usedEnhancement = true
       }
       if (
         (!metadata.genres || metadata.genres.length === 0) &&
         enhancementMetadata.genres?.length
       ) {
         metadata.genres = enhancementMetadata.genres
+        usedEnhancement = true
       }
       if (
         (!metadata.platforms || metadata.platforms.length === 0) &&
         enhancementMetadata.platforms?.length
       ) {
         metadata.platforms = enhancementMetadata.platforms
+        usedEnhancement = true
       }
       if (
         (!metadata.relatedSites || metadata.relatedSites.length === 0) &&
         enhancementMetadata.relatedSites?.length
       ) {
         metadata.relatedSites = enhancementMetadata.relatedSites
+        usedEnhancement = true
+      }
+
+      if (usedEnhancement) {
+        usedSources.push({
+          providerId: enhancementSource,
+          identifier: { type: 'name', value: enhancementLookupName },
+          metadata: enhancementMetadata
+        })
       }
     }
 
@@ -227,7 +264,8 @@ export async function addGameToDB({
           originalName: gameDoc.metadata.originalName,
           storedMetadata: gameDoc.metadata as unknown as Record<string, unknown>,
           primaryProvider: dataSource,
-          primaryProviderId: dataSourceId
+          primaryProviderId: dataSourceId,
+          usedSources
         }).catch((error) => {
           log.warn('[Adder] Failed to scrape game characters:', error)
           return []
@@ -315,7 +353,17 @@ export async function addGameToDB({
     if (score !== null) {
       gameDoc.record.score = score.score
       gameDoc.record.scoreSource = score.source
+      usedSources.push({
+        providerId: score.providerId,
+        identifier: score.identifier
+      })
     }
+
+    gameDoc.metadata.relatedSites = await ensureRelatedSitesForSources(
+      gameDoc.metadata.relatedSites,
+      usedSources
+    )
+    metadata.relatedSites = gameDoc.metadata.relatedSites
 
     // Prepare all database write operations
     const dbPromises: Promise<unknown>[] = [

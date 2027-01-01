@@ -12,6 +12,7 @@ import log from 'electron-log/main'
 import { ConfigDBManager } from '~/core/database'
 import { ScraperError, logScraperError } from '../errors'
 import { scraperManager } from './ScraperManager'
+import type { SourceUsage } from './sourceLinks'
 
 const FIELD_SOURCE_TIMEOUT = 8_000
 
@@ -98,7 +99,8 @@ export async function applyFieldMetadataOverrides({
   lookupName,
   storedMetadata,
   config,
-  fields = GameMetadataScraperFields
+  fields = GameMetadataScraperFields,
+  usedSources
 }: {
   primaryProvider: string
   primaryMetadata: GameMetadata
@@ -107,6 +109,7 @@ export async function applyFieldMetadataOverrides({
   storedMetadata?: Record<string, unknown>
   config: FieldDataSourceConfig
   fields?: readonly GameMetadataScraperField[]
+  usedSources?: SourceUsage[]
 }): Promise<GameMetadata> {
   const metadata = JSON.parse(JSON.stringify(primaryMetadata)) as GameMetadata
   const metadataCache = new Map<string, Promise<GameMetadata | null>>()
@@ -151,6 +154,17 @@ export async function applyFieldMetadataOverrides({
     const value = sourceMetadata[field as keyof GameMetadata]
     if (isFieldValuePresent(value)) {
       ;(metadata as Record<string, unknown>)[field] = value
+      usedSources?.push({
+        providerId: configuredSource,
+        identifier: getProviderIdentifier({
+          providerId: configuredSource,
+          primaryProvider,
+          primaryIdentifier,
+          lookupName,
+          storedMetadata
+        }),
+        metadata: sourceMetadata
+      })
     }
   }
 
@@ -269,7 +283,12 @@ export async function fetchConfiguredGameScore({
   lookupName: string
   storedMetadata?: Record<string, unknown>
   config: FieldDataSourceConfig
-}): Promise<{ score: number; source: string } | null> {
+}): Promise<{
+  score: number
+  source: string
+  providerId: string
+  identifier: ScraperIdentifier
+} | null> {
   const configuredSource = getConfiguredFieldDataSource('score', config)
   const candidates = configuredSource ? [configuredSource, primaryProvider] : [primaryProvider]
 
@@ -287,7 +306,7 @@ export async function fetchConfiguredGameScore({
       const result = await withFieldSourceTimeout(
         scraperManager.getGameScore(providerId, identifier)
       )
-      if (result) return result
+      if (result) return { ...result, providerId, identifier }
     } catch (error) {
       logScraperError(error, providerId, 'field score source', 'warn')
     }

@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { Button } from '~/components/ui/button'
 import { SeparatorDashed } from '@ui/separator-dashed'
 import { ipcManager } from '~/app/ipc'
 import { useGameState } from '~/hooks'
@@ -26,9 +27,39 @@ export function DescriptionCard({
   const openImageViewer = useGameDetailStore((state) => state.openImageViewer)
 
   const [isCollapsed, setIsCollapsed] = useState(false)
+  const [isExpanded, setIsExpanded] = useState(false)
+  const [canExpand, setCanExpand] = useState(false)
+  const descriptionContentRef = useRef<HTMLDivElement>(null)
+  const descriptionInnerRef = useRef<HTMLDivElement>(null)
 
-  const handleSelectDescription = async (newDescription: string): Promise<void> => {
-    await ipcManager.invoke('scraper:apply-game-description', gameId, newDescription)
+  useEffect(() => {
+    setIsExpanded(false)
+    setCanExpand(false)
+  }, [gameId, description])
+
+  useEffect(() => {
+    if (isCollapsed || isExpanded) return
+
+    const outer = descriptionContentRef.current
+    const inner = descriptionInnerRef.current
+    if (!outer || !inner) return
+
+    const measure = (): void => {
+      setCanExpand(inner.scrollHeight > outer.clientHeight + 4)
+    }
+
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(outer)
+    observer.observe(inner)
+    return () => observer.disconnect()
+  }, [isCollapsed, isExpanded, description])
+
+  const handleSelectDescription = async (
+    newDescription: string,
+    dataSource: string
+  ): Promise<void> => {
+    await ipcManager.invoke('scraper:apply-game-description', gameId, newDescription, dataSource)
   }
 
   return (
@@ -70,27 +101,62 @@ export function DescriptionCard({
       <SeparatorDashed />
 
       {!isCollapsed && (
-        <DescriptionHtmlContent
-          value={description}
-          emptyLabel={t('detail.overview.description.empty')}
-          onImageClick={(selectedImage, images) => {
-            const request = createImageViewerRequestFromElements(
-              images,
-              selectedImage,
-              `game-description-${gameId}`
-            )
-            if (request) openImageViewer(request)
-          }}
-          className={cn(
-            'prose prose-sm text-sm dark:prose-invert max-w-none',
-            'prose-headings:my-1', // Reduce heading margins for better spacing
-            'prose-a:text-primary', // Link Color
-            'prose-a:no-underline hover:prose-a:underline', // underline effect
-            'space-before-0',
-            'break-words',
-            'leading-7'
+        <>
+          <div className="relative">
+            <div
+              ref={descriptionContentRef}
+              className={cn(!isExpanded && 'max-h-80 overflow-hidden')}
+            >
+              <div ref={descriptionInnerRef}>
+                <DescriptionHtmlContent
+                  value={description}
+                  emptyLabel={t('detail.overview.description.empty')}
+                  onImageClick={(selectedImage, images) => {
+                    const request = createImageViewerRequestFromElements(
+                      images,
+                      selectedImage,
+                      `game-description-${gameId}`
+                    )
+                    if (request) openImageViewer(request)
+                  }}
+                  className={cn(
+                    'prose prose-sm text-sm dark:prose-invert max-w-none',
+                    'prose-headings:my-1', // Reduce heading margins for better spacing
+                    'prose-a:text-primary', // Link Color
+                    'prose-a:no-underline hover:prose-a:underline', // underline effect
+                    'space-before-0',
+                    'break-words',
+                    'leading-7'
+                  )}
+                />
+              </div>
+            </div>
+            {!isExpanded && canExpand && (
+              <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-background to-transparent" />
+            )}
+          </div>
+
+          {canExpand && (
+            <div className="flex justify-center pt-1">
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-7 gap-1 px-2 text-xs text-muted-foreground"
+                onClick={() => setIsExpanded((v) => !v)}
+              >
+                <span
+                  className={cn(
+                    'h-4 w-4',
+                    isExpanded ? 'icon-[mdi--chevron-up]' : 'icon-[mdi--chevron-down]'
+                  )}
+                ></span>
+                {isExpanded
+                  ? t('detail.overview.description.collapse')
+                  : t('detail.overview.description.expand')}
+              </Button>
+            </div>
           )}
-        />
+        </>
       )}
 
       <DescriptionDialog

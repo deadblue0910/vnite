@@ -67,7 +67,7 @@ export async function getIGDBScore(identifier: ScraperIdentifier): Promise<numbe
 
 export async function getIGDBMetadata(gameId: string): Promise<GameMetadata | null> {
   const query = `
-      fields name,summary,first_release_date,
+      fields name,slug,summary,first_release_date,
       involved_companies.company.name,involved_companies.developer,involved_companies.publisher,
       genres.name,
       websites.url,websites.type.type,
@@ -88,6 +88,12 @@ export async function getIGDBMetadata(gameId: string): Promise<GameMetadata | nu
       label: site.type?.type || 'Other',
       url: site.url
     })) || []
+  if (gameData.slug) {
+    relatedSites.push({
+      label: 'IGDB',
+      url: `https://www.igdb.com/games/${encodeURIComponent(gameData.slug)}`
+    })
+  }
 
   return {
     name: gameData.name,

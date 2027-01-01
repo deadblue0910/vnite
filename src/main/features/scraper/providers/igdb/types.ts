@@ -50,6 +50,7 @@ export interface IGDBGameBasic {
 
 // Full game details
 export interface IGDBGameDetailed extends IGDBGameBasic {
+  slug?: string
   summary?: string
   genres?: IGDBGenre[]
   themes?: IGDBTheme[]

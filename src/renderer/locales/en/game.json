@@ -244,6 +244,8 @@
       },
       "description": {
         "empty": "No description available",
+        "expand": "Show full description",
+        "collapse": "Collapse description",
         "editor": {
           "placeholder": "Write with HTML...",
           "toolbar": {

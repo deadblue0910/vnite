@@ -1,10 +1,11 @@
-import type { GameCharacter } from '@appTypes/utils'
+import type { GameCharacter, ScraperIdentifier } from '@appTypes/utils'
 import log from 'electron-log/main'
 import { GameDBManager } from '~/core/database'
 import { logScraperError } from '../errors'
 import { scraperManager } from './ScraperManager'
 import { mergeGameCharacters } from './characterMerge'
 import { mapWithConcurrency } from './characterUtils'
+import { ensureRelatedSitesForSources, type SourceUsage } from './sourceLinks'
 
 export interface CharacterScrapeRequest {
   name?: string
@@ -12,26 +13,47 @@ export interface CharacterScrapeRequest {
   storedMetadata?: Record<string, unknown>
   primaryProvider?: string
   primaryProviderId?: string
+  /** Collects providers whose characters were actually returned, for related-site links. */
+  usedSources?: SourceUsage[]
+}
+
+interface ProviderCharacterResult {
+  characters: GameCharacter[]
+  identifier?: ScraperIdentifier
+}
+
+function getD2fanSubjectIdFromCharacters(characters: GameCharacter[]): string | undefined {
+  for (const character of characters) {
+    const sourceId = character.sourceIds?.d2fan
+    if (!sourceId) continue
+    const subjectId = sourceId.split(':')[0]?.trim()
+    if (/^\d+$/.test(subjectId)) return subjectId
+  }
+  return undefined
 }
 
 async function fetchCharactersFromProvider(
   providerId: string,
   idHint: string | undefined,
   nameQueries: string[]
-): Promise<GameCharacter[]> {
+): Promise<ProviderCharacterResult> {
   const provider = scraperManager.getProvider(providerId)
-  if (!provider?.getGameCharacters) return []
+  if (!provider?.getGameCharacters) return { characters: [] }
 
   if (idHint) {
     try {
-      return await scraperManager.getGameCharacters(providerId, {
+      const characters = await scraperManager.getGameCharacters(providerId, {
         type: 'id',
         value: idHint
       })
+      return {
+        characters,
+        identifier: characters.length > 0 ? { type: 'id', value: idHint } : undefined
+      }
     } catch (error) {
       // A known source id means we must not fall back to an unrelated title search result.
       logScraperError(error, provider.name, `getGameCharacters(id=${idHint})`, 'warn')
-      return []
+      return { characters: [] }
     }
   }
 
@@ -45,12 +67,21 @@ async function fetchCharactersFromProvider(
         type: 'name',
         value
       })
-      if (characters.length > 0) return characters
+      if (characters.length > 0) {
+        const d2fanSubjectId =
+          providerId === '2dfan' ? getD2fanSubjectIdFromCharacters(characters) : undefined
+        return {
+          characters,
+          identifier: d2fanSubjectId
+            ? { type: 'id', value: d2fanSubjectId }
+            : { type: 'name', value }
+        }
+      }
     } catch (error) {
       logScraperError(error, provider.name, `getGameCharacters(name=${value})`, 'warn')
     }
   }
-  return []
+  return { characters: [] }
 }
 
 function getStoredId(
@@ -91,20 +122,35 @@ export async function scrapeMergedCharacters(
     if (request.primaryProvider === '2dfan') idHints['2dfan'] = request.primaryProviderId
   }
 
-  const [bangumi, ymgal, d2fan] = await Promise.all([
+  const [bangumiResult, ymgalResult, d2fanResult] = await Promise.all([
     fetchCharactersFromProvider('bangumi', idHints.bangumi, names).catch((error) => {
       logScraperError(error, 'Bangumi', 'character scrape', 'warn')
-      return [] as GameCharacter[]
+      return { characters: [] } as ProviderCharacterResult
     }),
     fetchCharactersFromProvider('ymgal', idHints.ymgal, names).catch((error) => {
       logScraperError(error, 'YMGal', 'character scrape', 'warn')
-      return [] as GameCharacter[]
+      return { characters: [] } as ProviderCharacterResult
     }),
     fetchCharactersFromProvider('2dfan', idHints['2dfan'], names).catch((error) => {
       logScraperError(error, '2DFan', 'character scrape', 'warn')
-      return [] as GameCharacter[]
+      return { characters: [] } as ProviderCharacterResult
     })
   ])
+
+  const bangumi = bangumiResult.characters
+  const ymgal = ymgalResult.characters
+  const d2fan = d2fanResult.characters
+
+  const usedSources = request.usedSources
+  if (usedSources) {
+    const recordUsed = (providerId: string, result: ProviderCharacterResult): void => {
+      if (result.characters.length === 0 || !result.identifier) return
+      usedSources.push({ providerId, identifier: result.identifier })
+    }
+    recordUsed('bangumi', bangumiResult)
+    recordUsed('ymgal', ymgalResult)
+    recordUsed('2dfan', d2fanResult)
+  }
 
   const merged = mergeGameCharacters({ bangumi, ymgal, d2fan })
   log.info(
@@ -192,11 +238,20 @@ export async function refreshGameCharacters(gameId: string): Promise<GameCharact
     throw new Error('Game not found')
   }
   const metadata = game.metadata as unknown as Record<string, unknown>
-  return await scrapeAndSaveCharacters(gameId, {
+  const usedSources: SourceUsage[] = []
+  const characters = await scrapeAndSaveCharacters(gameId, {
     name: game.metadata.name,
     originalName: game.metadata.originalName,
-    storedMetadata: metadata
+    storedMetadata: metadata,
+    usedSources
   })
+
+  const relatedSites = await ensureRelatedSitesForSources(game.metadata.relatedSites, usedSources)
+  if (JSON.stringify(relatedSites) !== JSON.stringify(game.metadata.relatedSites)) {
+    await GameDBManager.setGameValue(gameId, 'metadata.relatedSites', relatedSites)
+  }
+
+  return characters
 }
 
 export { mergeGameCharacters } from './characterMerge'

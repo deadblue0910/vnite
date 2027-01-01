@@ -14,7 +14,7 @@ interface SearchDescriptionDialogProps {
   isOpen: boolean
   onClose: () => void
   gameTitle: string
-  onSelect: (description: string) => Promise<void>
+  onSelect: (description: string, dataSource: string) => Promise<void>
 }
 
 export function SearchDescriptionDialog({
@@ -83,8 +83,14 @@ export function SearchDescriptionDialog({
     }
     if (isApplying) return
 
+    const selectedItem = descriptionList.find((item) => item.description === selectedDescription)
+    if (!selectedItem) {
+      toast.error(t('detail.overview.description.search.selectRequired'))
+      return
+    }
+
     setIsApplying(true)
-    const applyPromise = onSelect(selectedDescription)
+    const applyPromise = onSelect(selectedDescription, selectedItem.dataSource)
     toast.promise(applyPromise, {
       loading: t('detail.overview.description.search.applyLoading'),
       success: t('detail.overview.description.search.applySuccess'),

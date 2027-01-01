@@ -176,7 +176,9 @@ export async function getGetchuGameMetadata(
       releaseDate: '',
       description: description,
       developers: [brand],
-      relatedSites: [],
+      relatedSites: [
+        { label: 'Getchu', url: `${getchuUrl}/soft.phtml?id=${encodeURIComponent(id)}` }
+      ],
       tags: []
     })
   })

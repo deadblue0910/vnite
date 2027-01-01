@@ -22,6 +22,10 @@ import {
   getConfiguredFieldImages,
   getFieldDataSourceConfig
 } from '~/features/scraper/services/fieldDataSources'
+import {
+  ensureRelatedSitesForSources,
+  type SourceUsage
+} from '~/features/scraper/services/sourceLinks'
 import { cacheDescriptionImages } from '~/features/scraper/services/descriptionImageCache'
 import {
   cacheGameCharacterAvatars,
@@ -369,6 +373,13 @@ export async function updateGameMetadata({
       gameDoc.metadata.originalName ||
       gameDoc.metadata.name
     const storedMetadata = gameDoc.metadata as unknown as Record<string, unknown>
+    const usedSources: SourceUsage[] = [
+      {
+        providerId: dataSource,
+        identifier: primaryIdentifier,
+        metadata: primaryMetadata
+      }
+    ]
     const baseMetadata = await applyFieldMetadataOverrides({
       primaryProvider: dataSource,
       primaryMetadata,
@@ -376,7 +387,8 @@ export async function updateGameMetadata({
       lookupName: primaryLookupName,
       storedMetadata,
       config: fieldDataSourceConfig,
-      fields: metadataFieldsToResolve
+      fields: metadataFieldsToResolve,
+      usedSources
     })
     const lookupName = baseMetadata.originalName || baseMetadata.name || primaryLookupName
 
@@ -711,15 +723,28 @@ export async function updateGameMetadata({
         const nameIdentifier = { type: 'name', value: gameName } as ScraperIdentifier
 
         // Execute additional fetch tasks
+        const specialRequestFields = Array.from(
+          new Set<SupplementalMetadataField>([...needFetchSpecialFields, 'relatedSites'])
+        )
         const specialMetadataList: GameMetadataAggregationResult<SupplementalMetadataField> =
           await scraperManager
-            .getGameMetadataList(nameIdentifier, needFetchSpecialFields, {
+            .getGameMetadataList(nameIdentifier, specialRequestFields, {
               [dataSource]: baseMetadata
             })
             .catch((error) => {
               logScraperError(error, 'aggregate', 'optional metadata update', 'warn')
               return []
             })
+        const recordSpecialSource = (providerId: string): void => {
+          const sourceMetadata = specialMetadataList.find(
+            (item) => item.dataSource === providerId
+          )?.metadata
+          usedSources.push({
+            providerId,
+            identifier: nameIdentifier,
+            metadata: sourceMetadata
+          })
+        }
         const specialResultsMap = {
           description: specialMetadataList.flatMap(({ dataSource, metadata }) =>
             metadata.description ? [{ dataSource, description: metadata.description }] : []
@@ -760,6 +785,7 @@ export async function updateGameMetadata({
               const match = descriptions.find((d) => d.dataSource === sourceId && d.description)
               if (match) {
                 selectedDescription = match.description
+                recordSpecialSource(match.dataSource)
                 break
               }
             }
@@ -767,6 +793,7 @@ export async function updateGameMetadata({
             // If no specific source matched, use the first available description
             if (!selectedDescription && descriptions[0]) {
               selectedDescription = descriptions[0].description
+              recordSpecialSource(descriptions[0].dataSource)
             }
 
             if (selectedDescription) {
@@ -782,8 +809,10 @@ export async function updateGameMetadata({
             if (mergeStrategy === 'replace' || !updatedMetadata.tags) {
               // Use first available tag
               updatedMetadata.tags = tagsList[0].tags
+              recordSpecialSource(tagsList[0].dataSource)
             } else {
               // Merge all sources' tags
+              for (const item of tagsList) recordSpecialSource(item.dataSource)
               const allTags = tagsList.flatMap((item) => item.tags)
 
               if (mergeStrategy === 'append') {
@@ -806,8 +835,10 @@ export async function updateGameMetadata({
             if (mergeStrategy === 'replace' || !updatedMetadata.extra) {
               // Use first source's extra
               updatedMetadata.extra = extraInfo[0].extra
+              recordSpecialSource(extraInfo[0].dataSource)
             } else {
               // Merge all sources' extra
+              for (const item of extraInfo) recordSpecialSource(item.dataSource)
               const extraMap = new Map()
 
               // Add existing data first
@@ -844,7 +875,9 @@ export async function updateGameMetadata({
           if (developersList && developersList.length > 0) {
             if (mergeStrategy === 'replace' || !updatedMetadata.developers) {
               updatedMetadata.developers = developersList[0].developers
+              recordSpecialSource(developersList[0].dataSource)
             } else {
+              for (const item of developersList) recordSpecialSource(item.dataSource)
               const allDevelopers = developersList.flatMap((item) => item.developers)
               if (mergeStrategy === 'append') {
                 updatedMetadata.developers = [
@@ -866,7 +899,9 @@ export async function updateGameMetadata({
           if (publishersList && publishersList.length > 0) {
             if (mergeStrategy === 'replace' || !updatedMetadata.publishers) {
               updatedMetadata.publishers = publishersList[0].publishers
+              recordSpecialSource(publishersList[0].dataSource)
             } else {
+              for (const item of publishersList) recordSpecialSource(item.dataSource)
               const allPublishers = publishersList.flatMap((item) => item.publishers)
               if (mergeStrategy === 'append') {
                 updatedMetadata.publishers = [
@@ -888,7 +923,9 @@ export async function updateGameMetadata({
           if (genresList && genresList.length > 0) {
             if (mergeStrategy === 'replace' || !updatedMetadata.genres) {
               updatedMetadata.genres = genresList[0].genres
+              recordSpecialSource(genresList[0].dataSource)
             } else {
+              for (const item of genresList) recordSpecialSource(item.dataSource)
               const allGenres = genresList.flatMap((item) => item.genres)
               if (mergeStrategy === 'append') {
                 updatedMetadata.genres = [...(updatedMetadata.genres || []), ...allGenres]
@@ -907,7 +944,9 @@ export async function updateGameMetadata({
           if (platformsList && platformsList.length > 0) {
             if (mergeStrategy === 'replace' || !updatedMetadata.platforms) {
               updatedMetadata.platforms = platformsList[0].platforms
+              recordSpecialSource(platformsList[0].dataSource)
             } else {
+              for (const item of platformsList) recordSpecialSource(item.dataSource)
               const allPlatforms = platformsList.flatMap((item) => item.platforms)
               if (mergeStrategy === 'append') {
                 updatedMetadata.platforms = [...(updatedMetadata.platforms || []), ...allPlatforms]
@@ -921,12 +960,14 @@ export async function updateGameMetadata({
         }
 
         // Process additional fetched related sites
-        if (specialResultsMap.relatedSites) {
+        if (needFetchSpecialFields.includes('relatedSites') && specialResultsMap.relatedSites) {
           const relatedSitesList = specialResultsMap.relatedSites
           if (relatedSitesList && relatedSitesList.length > 0) {
             if (mergeStrategy === 'replace' || !updatedMetadata.relatedSites) {
               updatedMetadata.relatedSites = relatedSitesList[0].relatedSites
+              recordSpecialSource(relatedSitesList[0].dataSource)
             } else {
+              for (const item of relatedSitesList) recordSpecialSource(item.dataSource)
               const allSites = relatedSitesList.flatMap((item) => item.relatedSites)
               if (mergeStrategy === 'append') {
                 updatedMetadata.relatedSites = [
@@ -959,7 +1000,8 @@ export async function updateGameMetadata({
           originalName: updatedMetadata.originalName,
           storedMetadata: updatedMetadata as unknown as Record<string, unknown>,
           primaryProvider: dataSource,
-          primaryProviderId: dataSourceId
+          primaryProviderId: dataSourceId,
+          usedSources
         })
         if (mergedCharacters.length > 0 || !updatedMetadata.characters?.length) {
           updatedMetadata.characters = mergedCharacters
@@ -969,22 +1011,35 @@ export async function updateGameMetadata({
       }
     }
 
-    // Update game document
-    gameDoc.metadata = updatedMetadata
-
-    // Update the score and its source together when the rating field is selected.
+    // Fetch the score and its source together when the rating field is selected.
+    let scoreResult: Awaited<ReturnType<typeof fetchConfiguredGameScore>> = null
     if (fieldsToUpdate.includes('score')) {
-      const score = await fetchConfiguredGameScore({
+      scoreResult = await fetchConfiguredGameScore({
         primaryProvider: dataSource,
         primaryIdentifier,
         lookupName,
         storedMetadata,
         config: fieldDataSourceConfig
       })
-      if (score !== null) {
-        gameDoc.record.score = score.score
-        gameDoc.record.scoreSource = score.source
+      if (scoreResult !== null) {
+        usedSources.push({
+          providerId: scoreResult.providerId,
+          identifier: scoreResult.identifier
+        })
       }
+    }
+
+    updatedMetadata.relatedSites = await ensureRelatedSitesForSources(
+      updatedMetadata.relatedSites,
+      usedSources
+    )
+
+    // Update game document
+    gameDoc.metadata = updatedMetadata
+
+    if (scoreResult !== null) {
+      gameDoc.record.score = scoreResult.score
+      gameDoc.record.scoreSource = scoreResult.source
     }
 
     // Prepare all database write operations

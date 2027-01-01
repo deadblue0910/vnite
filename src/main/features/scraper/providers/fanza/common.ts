@@ -166,7 +166,7 @@ export async function getFanzaGameMetadata(
       releaseDate: '',
       description: description,
       developers: [brand],
-      relatedSites: [],
+      relatedSites: [{ label: 'FANZA', url: `${fanzaUrl}/detail/${encodeURIComponent(id)}/` }],
       tags: []
     })
   })
