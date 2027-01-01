@@ -80,6 +80,7 @@ export function SearchMediaDialog({
     wideCover: 'google'
   })
   const [defaultMediaDataSource] = useConfigState('game.scraper.common.defaultMediaDataSource')
+  const [fieldDataSources] = useConfigState('game.scraper.common.fieldDataSources')
   const [availableDataSources, setAvailableDataSources] = useState<
     { id: string; name: string; capabilities: ScraperCapabilities[] }[]
   >([])
@@ -108,8 +109,7 @@ export function SearchMediaDialog({
   }, [])
 
   useEffect(() => {
-    const defaultSource = availableDataSources.find((s) => s.id === defaultMediaDataSource)
-    if (!defaultSource) return
+    if (availableDataSources.length === 0) return
 
     const nextDataSources: DataSourceMap = {
       cover: 'google',
@@ -119,13 +119,27 @@ export function SearchMediaDialog({
       wideCover: 'google'
     }
 
-    for (const t of ['cover', 'icon', 'logo', 'background', 'wideCover'] as GameMediaType[]) {
-      if (checkMediaCapability(defaultSource.capabilities, t)) {
-        nextDataSources[t] = defaultMediaDataSource
+    for (const mediaType of [
+      'cover',
+      'icon',
+      'logo',
+      'background',
+      'wideCover'
+    ] as GameMediaType[]) {
+      const configuredSource = fieldDataSources?.[mediaType]?.trim()
+      const candidates: string[] = [configuredSource, defaultMediaDataSource, 'google'].filter(
+        (value): value is string => Boolean(value)
+      )
+      for (const candidate of candidates) {
+        const source = availableDataSources.find((item) => item.id === candidate)
+        if (source && checkMediaCapability(source.capabilities, mediaType)) {
+          nextDataSources[mediaType] = candidate
+          break
+        }
       }
     }
     setDataSources(nextDataSources)
-  }, [defaultMediaDataSource, availableDataSources])
+  }, [defaultMediaDataSource, fieldDataSources, availableDataSources])
 
   useEffect(() => {
     if (isOpen) {

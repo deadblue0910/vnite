@@ -1,4 +1,5 @@
 import { defaultReportExportOptions, type ReportExportOptions } from '../report'
+import type { FieldDataSourceConfig } from '../utils/scraper'
 import { DEFAULT_LOCAL_UPSCALER_CONFIG, type LocalUpscalerConfig } from '../utils/upscaler'
 import { DEFAULT_PLAY_STATUS_ORDER, type gameDoc, type GameSortField } from './game'
 import type { LauncherPreset } from './launcherPreset'
@@ -51,6 +52,7 @@ export interface configDocs {
       common: {
         defaultDataSource: 'steam' | 'vndb' | 'bangumi' | 'ymgal' | 'igdb' | 'dlsite' | string
         defaultMediaDataSource: 'google' | string
+        fieldDataSources: FieldDataSourceConfig
         fetchScoreOnAdd: boolean
         cacheDescriptionImages: boolean
       }
@@ -387,6 +389,7 @@ export const DEFAULT_CONFIG_VALUES: Readonly<configDocs> = {
       common: {
         defaultDataSource: 'steam',
         defaultMediaDataSource: 'google',
+        fieldDataSources: {},
         fetchScoreOnAdd: false,
         cacheDescriptionImages: false
       },

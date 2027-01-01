@@ -1,5 +1,5 @@
 import { BatchGameInfo, DEFAULT_GAME_LOCAL_VALUES, DEFAULT_GAME_VALUES } from '@appTypes/models'
-import { GameMetadata, type GameImageUpscaleOptions } from '@appTypes/utils'
+import { type GameImageUpscaleOptions } from '@appTypes/utils'
 import { generateUUID } from '@appUtils'
 import log from 'electron-log/main'
 import path from 'path'
@@ -14,6 +14,12 @@ import {
 import { launcherPreset } from '~/features/launcher'
 import { scraperManager, type GameMetadataAggregationResult } from '~/features/scraper'
 import { ScraperError, logScraperError } from '~/features/scraper/errors'
+import {
+  applyFieldMetadataOverrides,
+  fetchConfiguredGameScore,
+  getConfiguredFieldImages,
+  getFieldDataSourceConfig
+} from '~/features/scraper/services/fieldDataSources'
 import { cacheDescriptionImages } from '~/features/scraper/services/descriptionImageCache'
 import { getGameFolders, inferRootPath, selectPathDialog } from '~/utils'
 
@@ -53,19 +59,22 @@ export async function addGameToDB({
   try {
     const dbId = generateUUID()
 
-    // Get the provider information to determine capabilities
-    const providerInfo = scraperManager.getProviderInfo(dataSource)
-    const providerCapabilities = providerInfo?.capabilities || []
+    const primaryIdentifier = { type: 'id' as const, value: dataSourceId }
+    const fieldDataSourceConfig = await getFieldDataSourceConfig()
 
     // Get the base metadata first
-    const baseMetadata = await scraperManager.getGameMetadata(dataSource, {
-      type: 'id',
-      value: dataSourceId
-    })
+    const baseMetadata = await scraperManager.getGameMetadata(dataSource, primaryIdentifier)
     if (baseMetadata === null) throw new Error('No matching data was found.')
 
-    // Create a copy of the base metadata to avoid modifying the original
-    const metadata = JSON.parse(JSON.stringify(baseMetadata)) as GameMetadata
+    const primaryLookupName = baseMetadata.originalName || baseMetadata.name
+    const metadata = await applyFieldMetadataOverrides({
+      primaryProvider: dataSource,
+      primaryMetadata: baseMetadata,
+      primaryIdentifier,
+      lookupName: primaryLookupName,
+      config: fieldDataSourceConfig
+    })
+    const imageLookupName = metadata.originalName || metadata.name || primaryLookupName
 
     // Prepare tasks to fetch missing data
     const enhancementFields: SupplementalMetadataField[] = []
@@ -189,19 +198,18 @@ export async function addGameToDB({
     }
     gameDoc.record.addDate = new Date().toISOString()
 
-    // Fetch the score from the selected source only when explicitly enabled.
+    // Fetch the score from the configured source only when explicitly enabled.
     const fetchScoreOnAdd = await ConfigDBManager.getConfigValue(
       'game.scraper.common.fetchScoreOnAdd'
     )
-    const scorePromise =
-      fetchScoreOnAdd && providerCapabilities.includes('getGameScore')
-        ? scraperManager
-            .getGameScore(dataSource, { type: 'id', value: dataSourceId })
-            .catch((err) => {
-              logScraperError(err, dataSource, 'optional game score', 'warn')
-              return null
-            })
-        : Promise.resolve(null)
+    const scorePromise = fetchScoreOnAdd
+      ? fetchConfiguredGameScore({
+          primaryProvider: dataSource,
+          primaryIdentifier,
+          lookupName: imageLookupName,
+          config: fieldDataSourceConfig
+        })
+      : Promise.resolve(null)
 
     const gameLocalDoc = JSON.parse(JSON.stringify(DEFAULT_GAME_LOCAL_VALUES))
     gameLocalDoc._id = dbId
@@ -219,82 +227,52 @@ export async function addGameToDB({
     const imagePromises: {
       covers: Promise<string[]>
       backgrounds: Promise<string[]>
-      icons?: Promise<string[]>
-      logos?: Promise<string[]>
+      icons: Promise<string[]>
+      logos: Promise<string[]>
     } = {
-      covers: scraperManager
-        .getGameCovers(dataSource, { type: 'id', value: dataSourceId })
-        .catch((err) => {
-          logScraperError(err, 'aggregate', 'optional game covers', 'warn')
-          return []
-        }),
-      // Use backgroundUrl if provided, otherwise fetch from scraper
+      covers: getConfiguredFieldImages({
+        field: 'cover',
+        primaryProvider: dataSource,
+        primaryIdentifier,
+        lookupName: imageLookupName,
+        config: fieldDataSourceConfig
+      }).catch((err) => {
+        logScraperError(err, 'aggregate', 'optional game covers', 'warn')
+        return []
+      }),
+      // Use backgroundUrl if provided, otherwise fetch from the configured source
       backgrounds: !backgroundUrl
-        ? scraperManager
-            .getGameBackgrounds(dataSource, { type: 'id', value: dataSourceId })
-            .catch((err) => {
-              logScraperError(err, 'aggregate', 'optional game backgrounds', 'warn')
-              return []
-            })
-        : Promise.resolve([])
-    }
-
-    // Check if the data source supports fetching icons and logos
-    const hasIconCapability = providerCapabilities.includes('getGameIcons')
-    const hasLogoCapability = providerCapabilities.includes('getGameLogos')
-
-    // Choose the method to fetch icons based on data source capabilities
-    if (hasIconCapability) {
-      // If the current data source supports fetching icons
-      imagePromises.icons = scraperManager
-        .getGameIcons(dataSource, {
-          type: 'id',
-          value: dataSourceId
-        })
-        .catch((err) => {
-          logScraperError(err, 'aggregate', 'optional game icons', 'warn')
-          return []
-        })
-    } else {
-      // Use fallback data source steamgriddb to fetch icons
-      imagePromises.icons = scraperManager
-        .getGameIcons(
-          'steamgriddb',
-          dataSource === 'steam'
-            ? { type: 'id', value: dataSourceId }
-            : { type: 'name', value: metadata.originalName || metadata.name }
-        )
-        .catch((err) => {
-          logScraperError(err, 'aggregate', 'optional game icons', 'warn')
-          return []
-        })
-    }
-
-    // Choose the method to fetch logos based on data source capabilities
-    if (hasLogoCapability) {
-      // If the current data source supports fetching logos
-      imagePromises.logos = scraperManager
-        .getGameLogos(dataSource, {
-          type: 'id',
-          value: dataSourceId
-        })
-        .catch((err) => {
-          logScraperError(err, 'aggregate', 'optional game logos', 'warn')
-          return []
-        })
-    } else {
-      // Use fallback data source steamgriddb to fetch logos
-      imagePromises.logos = scraperManager
-        .getGameLogos(
-          'steamgriddb',
-          dataSource === 'steam'
-            ? { type: 'id', value: dataSourceId }
-            : { type: 'name', value: metadata.originalName || metadata.name }
-        )
-        .catch((err) => {
-          logScraperError(err, 'aggregate', 'optional game logos', 'warn')
-          return []
-        })
+        ? getConfiguredFieldImages({
+            field: 'background',
+            primaryProvider: dataSource,
+            primaryIdentifier,
+            lookupName: imageLookupName,
+            config: fieldDataSourceConfig
+          }).catch((err) => {
+            logScraperError(err, 'aggregate', 'optional game backgrounds', 'warn')
+            return []
+          })
+        : Promise.resolve([]),
+      icons: getConfiguredFieldImages({
+        field: 'icon',
+        primaryProvider: dataSource,
+        primaryIdentifier,
+        lookupName: imageLookupName,
+        config: fieldDataSourceConfig
+      }).catch((err) => {
+        logScraperError(err, 'aggregate', 'optional game icons', 'warn')
+        return []
+      }),
+      logos: getConfiguredFieldImages({
+        field: 'logo',
+        primaryProvider: dataSource,
+        primaryIdentifier,
+        lookupName: imageLookupName,
+        config: fieldDataSourceConfig
+      }).catch((err) => {
+        logScraperError(err, 'aggregate', 'optional game logos', 'warn')
+        return []
+      })
     }
 
     // Fetch all image resources and the optional score in parallel

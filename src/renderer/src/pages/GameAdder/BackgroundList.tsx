@@ -13,14 +13,20 @@ import { useGameAdderStore } from './store'
 export function BackgroundList(): React.JSX.Element {
   const { t } = useTranslation(['adder', 'game'])
   const { sessionId, draft, backgroundList, updateDraft } = useGameAdderStore()
-  const { backgroundUrl, dbId, enableUpscale, dataSource, dataSourceId } = draft
+  const { backgroundUrl, dbId, enableUpscale, dataSource, dataSourceId, name } = draft
   const pageRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     let active = true
     const isCurrent = (): boolean => active && useGameAdderStore.getState().sessionId === sessionId
     const id = toast.loading(i18next.t('adder:gameAdder.backgrounds.notifications.loading'))
     ipcManager
-      .invoke('scraper:get-game-backgrounds', dataSource, { type: 'id', value: dataSourceId })
+      .invoke('scraper:get-game-field-images', {
+        field: 'background',
+        dataSource,
+        dataSourceId,
+        lookupName: name,
+        gameId: dbId || undefined
+      })
       .then((images) => {
         if (!isCurrent()) return
         useGameAdderStore.setState({ backgroundList: images })
@@ -42,7 +48,7 @@ export function BackgroundList(): React.JSX.Element {
       active = false
       toast.dismiss(id)
     }
-  }, [sessionId, dataSource, dataSourceId, updateDraft])
+  }, [sessionId, dataSource, dataSourceId, name, dbId, updateDraft])
 
   useEffect(() => {
     pageRef.current?.focus()

@@ -3,9 +3,10 @@ import {
   BatchUpdateResults,
   GameMetadata,
   GameMetadataField,
+  GameMetadataScraperFields,
+  GameMediaScraperField,
   GameMetadataUpdateMode,
   GameMetadataUpdateOptions,
-  ScraperCapabilities,
   ScraperIdentifier,
   type GameImageUpscaleOptions
 } from '@appTypes/utils'
@@ -15,6 +16,12 @@ import { ipcManager } from '~/core/ipc'
 import { tryUpscaleGameImage } from '~/features/game'
 import { scraperManager, type GameMetadataAggregationResult } from '~/features/scraper'
 import { ScraperError, logScraperError } from '~/features/scraper/errors'
+import {
+  applyFieldMetadataOverrides,
+  fetchConfiguredGameScore,
+  getConfiguredFieldImages,
+  getFieldDataSourceConfig
+} from '~/features/scraper/services/fieldDataSources'
 import { cacheDescriptionImages } from '~/features/scraper/services/descriptionImageCache'
 
 type SupplementalMetadataField =
@@ -340,16 +347,32 @@ export async function updateGameMetadata({
       'relatedSites'
     ]
 
-    // Get provider capabilities information
-    const providerInfo = scraperManager.getProviderInfo(dataSource)
-    const providerCapabilities = providerInfo?.capabilities || []
+    // Step 1: Get base metadata from the primary source
+    const primaryIdentifier: ScraperIdentifier = { type: 'id', value: dataSourceId }
+    const fieldDataSourceConfig = await getFieldDataSourceConfig()
+    const primaryMetadata = await scraperManager.getGameMetadata(dataSource, primaryIdentifier)
+    if (primaryMetadata === null) throw new Error('No matching data was found.')
 
-    // Step 1: Get base metadata
-    const baseMetadata = await scraperManager.getGameMetadata(dataSource, {
-      type: 'id',
-      value: dataSourceId
+    const metadataFieldsToResolve =
+      updateAll || updateMissingOnly
+        ? GameMetadataScraperFields
+        : GameMetadataScraperFields.filter((field) => fieldsToUpdate.includes(field))
+    const primaryLookupName =
+      primaryMetadata.originalName ||
+      primaryMetadata.name ||
+      gameDoc.metadata.originalName ||
+      gameDoc.metadata.name
+    const storedMetadata = gameDoc.metadata as unknown as Record<string, unknown>
+    const baseMetadata = await applyFieldMetadataOverrides({
+      primaryProvider: dataSource,
+      primaryMetadata,
+      primaryIdentifier,
+      lookupName: primaryLookupName,
+      storedMetadata,
+      config: fieldDataSourceConfig,
+      fields: metadataFieldsToResolve
     })
-    if (baseMetadata === null) throw new Error('No matching data was found.')
+    const lookupName = baseMetadata.originalName || baseMetadata.name || primaryLookupName
 
     // Prepare image fetching tasks
     const imageFetchTasks: Array<{ type: GameMetadataField; promise: Promise<string[]> }> = []
@@ -366,42 +389,17 @@ export async function updateGameMetadata({
               promise: Promise.resolve([backgroundUrl])
             })
           } else {
-            const methodName =
-              `getGame${imageField.charAt(0).toUpperCase() + imageField.slice(1)}s` as ScraperCapabilities
-
-            // Check if the data source supports fetching this type of image
-            if (providerCapabilities.includes(methodName)) {
-              // The current data source supports this image type, use it directly
-              imageFetchTasks.push({
-                type: imageField,
-                promise: (
-                  scraperManager[methodName] as (
-                    dataSource: string,
-                    identifier: { type: string; value: string }
-                  ) => Promise<string[]>
-                )(dataSource, {
-                  type: 'id',
-                  value: dataSourceId
-                })
+            imageFetchTasks.push({
+              type: imageField,
+              promise: getConfiguredFieldImages({
+                field: imageField as GameMediaScraperField,
+                primaryProvider: dataSource,
+                primaryIdentifier,
+                lookupName,
+                storedMetadata,
+                config: fieldDataSourceConfig
               })
-            } else if (imageField === 'logo' || imageField === 'icon') {
-              // Special handling for logo and icon, use steamgriddb as an alternative
-              const alternativeSource = 'steamgriddb'
-              const alternativeMethod = imageField === 'logo' ? 'getGameLogos' : 'getGameIcons'
-
-              imageFetchTasks.push({
-                type: imageField,
-                promise: scraperManager[alternativeMethod](
-                  alternativeSource,
-                  dataSource === 'steam'
-                    ? { type: 'id', value: dataSourceId }
-                    : {
-                        type: 'name',
-                        value: baseMetadata.originalName || baseMetadata.name
-                      }
-                )
-              })
-            }
+            })
           }
         }
       })
@@ -940,13 +938,14 @@ export async function updateGameMetadata({
     gameDoc.metadata = updatedMetadata
 
     // Update the score and its source together when the rating field is selected.
-    if (fieldsToUpdate.includes('score') && providerCapabilities.includes('getGameScore')) {
-      const score = await scraperManager
-        .getGameScore(dataSource, { type: 'id', value: dataSourceId })
-        .catch((error) => {
-          logScraperError(error, dataSource, 'optional game score update', 'warn')
-          return null
-        })
+    if (fieldsToUpdate.includes('score')) {
+      const score = await fetchConfiguredGameScore({
+        primaryProvider: dataSource,
+        primaryIdentifier,
+        lookupName,
+        storedMetadata,
+        config: fieldDataSourceConfig
+      })
       if (score !== null) {
         gameDoc.record.score = score.score
         gameDoc.record.scoreSource = score.source

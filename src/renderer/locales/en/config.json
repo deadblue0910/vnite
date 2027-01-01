@@ -455,7 +455,38 @@
       "fetchScoreOnAdd": "Fetch Scores When Adding Games",
       "fetchScoreOnAddDescription": "Try to fetch a score from the selected data source when adding a game and record its source.",
       "cacheDescriptionImages": "Cache Description Images",
-      "cacheDescriptionImagesDescription": "Download and cache images in game descriptions locally for offline viewing and faster loading"
+      "cacheDescriptionImagesDescription": "Download and cache images in game descriptions locally for offline viewing and faster loading",
+      "fieldDataSources": {
+        "title": "Field Scraping Sources",
+        "description": "Choose a scraping source for each field individually. \"Follow default\" keeps the source selected for the current operation; if the configured source is unavailable or returns no data, the app falls back automatically.",
+        "followDefault": "Follow default",
+        "unavailable": "Unavailable",
+        "sections": {
+          "basic": "Basic Information",
+          "details": "Details",
+          "rating": "Rating",
+          "media": "Media"
+        },
+        "fields": {
+          "name": "Name",
+          "originalName": "Original Name",
+          "releaseDate": "Release Date",
+          "description": "Description",
+          "developers": "Developers",
+          "publishers": "Publishers",
+          "genres": "Genres",
+          "platforms": "Platforms",
+          "tags": "Tags",
+          "relatedSites": "Related Sites",
+          "extra": "Additional Information",
+          "score": "Score",
+          "cover": "Cover",
+          "background": "Background",
+          "logo": "Logo",
+          "icon": "Icon",
+          "wideCover": "Wide Cover"
+        }
+      }
     },
     "vndb": {
       "title": "VNDB Settings",

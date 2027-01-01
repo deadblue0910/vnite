@@ -1,4 +1,5 @@
 import {
+  FieldDataSourceConfig,
   GameDescriptionList,
   GameDevelopersList,
   GameExtraInfoList,
@@ -9,9 +10,11 @@ import {
   GamePlatformsList,
   GamePublishersList,
   GameRelatedSitesList,
+  GameScraperField,
   GameTagsList,
   ScraperIdentifier
 } from '@appTypes/utils'
+import { ConfigDBManager } from '~/core/database'
 import { Transformer } from '~/features/transformer'
 import { ScraperError, logScraperError } from '../errors'
 import {
@@ -380,6 +383,30 @@ export class ScraperManager {
     }
   }
 
+  private async getPreferredFieldSource(field: GameScraperField): Promise<string | undefined> {
+    try {
+      const config = (await ConfigDBManager.getConfigValue(
+        'game.scraper.common.fieldDataSources'
+      )) as FieldDataSourceConfig
+      const source = config?.[field]?.trim()
+      return source || undefined
+    } catch {
+      return undefined
+    }
+  }
+
+  private prioritizeByPreferredSource<T extends { dataSource: string }>(
+    list: T[],
+    preferredSource?: string
+  ): T[] {
+    if (!preferredSource) return list
+    return [...list].sort((a, b) => {
+      if (a.dataSource === preferredSource) return -1
+      if (b.dataSource === preferredSource) return 1
+      return 0
+    })
+  }
+
   public async getGameDescriptionList(identifier: ScraperIdentifier): Promise<GameDescriptionList> {
     const metadataList = await this.getGameMetadataList(identifier, ['description'])
     const candidates = metadataList
@@ -388,7 +415,8 @@ export class ScraperManager {
         description: metadata.description || ''
       }))
       .filter((item) => item.description)
-    return await Transformer.transformDescriptionList(candidates)
+    const list = await Transformer.transformDescriptionList(candidates)
+    return this.prioritizeByPreferredSource(list, await this.getPreferredFieldSource('description'))
   }
 
   public async getGameTagsList(identifier: ScraperIdentifier): Promise<GameTagsList> {
@@ -399,7 +427,8 @@ export class ScraperManager {
         tags: metadata.tags || []
       }))
       .filter((item) => item.tags.length > 0)
-    return await Transformer.transformTagsList(candidates)
+    const list = await Transformer.transformTagsList(candidates)
+    return this.prioritizeByPreferredSource(list, await this.getPreferredFieldSource('tags'))
   }
 
   public async getGameExtraInfoList(identifier: ScraperIdentifier): Promise<GameExtraInfoList> {
@@ -410,7 +439,8 @@ export class ScraperManager {
         extra: metadata.extra || []
       }))
       .filter((item) => item.extra.length > 0)
-    return await Transformer.transformExtraInfoList(candidates)
+    const list = await Transformer.transformExtraInfoList(candidates)
+    return this.prioritizeByPreferredSource(list, await this.getPreferredFieldSource('extra'))
   }
 
   public async getGameDevelopersList(identifier: ScraperIdentifier): Promise<GameDevelopersList> {
@@ -421,7 +451,8 @@ export class ScraperManager {
         developers: metadata.developers || []
       }))
       .filter((item) => item.developers.length > 0)
-    return await Transformer.transformDevelopersList(candidates)
+    const list = await Transformer.transformDevelopersList(candidates)
+    return this.prioritizeByPreferredSource(list, await this.getPreferredFieldSource('developers'))
   }
 
   public async getGamePublishersList(identifier: ScraperIdentifier): Promise<GamePublishersList> {
@@ -432,7 +463,8 @@ export class ScraperManager {
         publishers: metadata.publishers || []
       }))
       .filter((item) => item.publishers.length > 0)
-    return await Transformer.transformPublishersList(candidates)
+    const list = await Transformer.transformPublishersList(candidates)
+    return this.prioritizeByPreferredSource(list, await this.getPreferredFieldSource('publishers'))
   }
 
   public async getGameGenresList(identifier: ScraperIdentifier): Promise<GameGenresList> {
@@ -443,7 +475,8 @@ export class ScraperManager {
         genres: metadata.genres || []
       }))
       .filter((item) => item.genres.length > 0)
-    return await Transformer.transformGenresList(candidates)
+    const list = await Transformer.transformGenresList(candidates)
+    return this.prioritizeByPreferredSource(list, await this.getPreferredFieldSource('genres'))
   }
 
   public async getGamePlatformsList(identifier: ScraperIdentifier): Promise<GamePlatformsList> {
@@ -454,7 +487,8 @@ export class ScraperManager {
         platforms: metadata.platforms || []
       }))
       .filter((item) => item.platforms.length > 0)
-    return await Transformer.transformPlatformsList(candidates)
+    const list = await Transformer.transformPlatformsList(candidates)
+    return this.prioritizeByPreferredSource(list, await this.getPreferredFieldSource('platforms'))
   }
 
   public async getGameRelatedSitesList(
@@ -467,7 +501,11 @@ export class ScraperManager {
         relatedSites: metadata.relatedSites || []
       }))
       .filter((item) => item.relatedSites.length > 0)
-    return await Transformer.transformRelatedSitesList(candidates)
+    const list = await Transformer.transformRelatedSitesList(candidates)
+    return this.prioritizeByPreferredSource(
+      list,
+      await this.getPreferredFieldSource('relatedSites')
+    )
   }
 
   public async getGameInformationList(identifier: ScraperIdentifier): Promise<GameInformationList> {

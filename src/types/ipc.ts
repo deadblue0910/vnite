@@ -29,6 +29,7 @@ import {
   GameImageUpscaleOptions,
   GameInformationList,
   GameList,
+  GameMediaScraperField,
   GameMetadata,
   GameMetadataField,
   GameMetadataUpdateMode,
@@ -300,6 +301,13 @@ type MainIpcEvents =
         name: string
         capabilities: ScraperCapabilities[]
       }[]
+      'scraper:get-game-field-images': (data: {
+        field: GameMediaScraperField
+        dataSource: string
+        dataSourceId: string
+        lookupName: string
+        gameId?: string
+      }) => string[]
 
       // Theme events
       'theme:set-mode': (mode: 'system' | 'dark' | 'light') => void

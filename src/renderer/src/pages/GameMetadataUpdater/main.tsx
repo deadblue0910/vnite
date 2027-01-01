@@ -64,6 +64,7 @@ export function GameMetadataUpdaterDialog(): React.JSX.Element {
   >([])
   const { t } = useTranslation('game')
   const [defaultDataSource] = useConfigState('game.scraper.common.defaultDataSource')
+  const [fieldDataSources] = useConfigState('game.scraper.common.fieldDataSources')
 
   // Create a ref to track the latest progress state
   const progressRef = useRef<{
@@ -123,8 +124,9 @@ export function GameMetadataUpdaterDialog(): React.JSX.Element {
   }, [])
 
   const isBatchMode = gameIds.length > 1
+  const scoreDataSource = fieldDataSources?.score?.trim() || dataSource
   const supportsScore = availableDataSources
-    .find((source) => source.id === dataSource)
+    .find((source) => source.id === scoreDataSource)
     ?.capabilities.includes('getGameScore')
 
   // Listen for batch update progress events
@@ -328,7 +330,10 @@ export function GameMetadataUpdaterDialog(): React.JSX.Element {
                     value={dataSource}
                     onValueChange={(value) => {
                       setDataSource(value)
-                      const source = availableDataSources.find((source) => source.id === value)
+                      const effectiveScoreSource = fieldDataSources?.score?.trim() || value
+                      const source = availableDataSources.find(
+                        (source) => source.id === effectiveScoreSource
+                      )
                       if (!source?.capabilities.includes('getGameScore')) {
                         setSelectedFields((fields) => fields.filter((field) => field !== 'score'))
                       }

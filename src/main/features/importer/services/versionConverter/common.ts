@@ -596,6 +596,7 @@ async function convertConfig(basePath: string): Promise<void> {
         common: {
           defaultDataSource: mapDataSourceName(v2Config.scraper.defaultDataSource),
           defaultMediaDataSource: 'google',
+          fieldDataSources: {},
           fetchScoreOnAdd: false,
           cacheDescriptionImages: false
         },

@@ -1,8 +1,9 @@
-import { ScraperIdentifier } from '@appTypes/utils'
+import { GameMediaScraperField, ScraperIdentifier } from '@appTypes/utils'
 import { GameDBManager } from '~/core/database'
 import { ipcManager } from '~/core/ipc'
 import { scraperManager } from './services'
 import { cacheDescriptionImages } from './services/descriptionImageCache'
+import { getConfiguredFieldImages, getFieldDataSourceConfig } from './services/fieldDataSources'
 import { ScraperCapabilities } from './services/types'
 
 export function setupScraperIPC(): void {
@@ -132,6 +133,41 @@ export function setupScraperIPC(): void {
     'scraper:get-provider-infos-with-capabilities',
     async (_, capabilities: ScraperCapabilities[], requireAll = true) => {
       return scraperManager.getProviderInfosWithCapabilities(capabilities, requireAll)
+    }
+  )
+
+  ipcManager.handle(
+    'scraper:get-game-field-images',
+    async (
+      _,
+      params: {
+        field: GameMediaScraperField
+        dataSource: string
+        dataSourceId: string
+        lookupName: string
+        gameId?: string
+      }
+    ) => {
+      const config = await getFieldDataSourceConfig()
+      let storedMetadata: Record<string, unknown> | undefined
+      if (params.gameId) {
+        const gameDoc = await GameDBManager.getGame(params.gameId)
+        storedMetadata = gameDoc?.metadata as unknown as Record<string, unknown>
+      }
+      const storedName =
+        typeof storedMetadata?.originalName === 'string' && storedMetadata.originalName.trim()
+          ? storedMetadata.originalName
+          : typeof storedMetadata?.name === 'string' && storedMetadata.name.trim()
+            ? storedMetadata.name
+            : ''
+      return await getConfiguredFieldImages({
+        field: params.field,
+        primaryProvider: params.dataSource,
+        primaryIdentifier: { type: 'id', value: params.dataSourceId },
+        lookupName: storedName || params.lookupName,
+        storedMetadata,
+        config
+      })
     }
   )
 }

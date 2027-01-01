@@ -455,7 +455,38 @@
       "fetchScoreOnAdd": "添加游戏时获取评分",
       "fetchScoreOnAddDescription": "添加游戏时，尝试从所选数据源获取评分并记录来源。",
       "cacheDescriptionImages": "缓存简介内图片到本地",
-      "cacheDescriptionImagesDescription": "将游戏简介中的图片下载并缓存到本地，以实现离线查看和加快加载速度"
+      "cacheDescriptionImagesDescription": "将游戏简介中的图片下载并缓存到本地，以实现离线查看和加快加载速度",
+      "fieldDataSources": {
+        "title": "字段刮削源",
+        "description": "为每个字段单独指定刮削数据源。选择“跟随默认”时沿用当前操作所选的数据源；指定源不可用或未找到内容时自动回退。",
+        "followDefault": "跟随默认",
+        "unavailable": "不可用",
+        "sections": {
+          "basic": "基本信息",
+          "details": "详细信息",
+          "rating": "评分",
+          "media": "媒体资源"
+        },
+        "fields": {
+          "name": "名称",
+          "originalName": "原始名称",
+          "releaseDate": "发行日期",
+          "description": "描述",
+          "developers": "开发商",
+          "publishers": "发行商",
+          "genres": "类型",
+          "platforms": "平台",
+          "tags": "标签",
+          "relatedSites": "相关网站",
+          "extra": "附加信息",
+          "score": "评分",
+          "cover": "封面",
+          "background": "背景",
+          "logo": "徽标",
+          "icon": "图标",
+          "wideCover": "宽幅封面"
+        }
+      }
     },
     "vndb": {
       "title": "VNDB 设置",

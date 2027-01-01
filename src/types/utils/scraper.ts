@@ -154,6 +154,72 @@ export const AllGameMetadataUpdateFields: (GameMetadataField | GameMetadataUpdat
 // Special update modes
 export type GameMetadataUpdateMode = '#all' | '#missing'
 
+// Fields whose scraper source can be configured globally in settings.
+export const GameScraperFields = [
+  'name',
+  'originalName',
+  'releaseDate',
+  'description',
+  'developers',
+  'publishers',
+  'genres',
+  'platforms',
+  'tags',
+  'relatedSites',
+  'extra',
+  'score',
+  'cover',
+  'background',
+  'logo',
+  'icon',
+  'wideCover'
+] as const
+
+export type GameScraperField = (typeof GameScraperFields)[number]
+
+export const GameMetadataScraperFields = [
+  'name',
+  'originalName',
+  'releaseDate',
+  'description',
+  'developers',
+  'publishers',
+  'genres',
+  'platforms',
+  'tags',
+  'relatedSites',
+  'extra'
+] as const
+
+export type GameMetadataScraperField = (typeof GameMetadataScraperFields)[number]
+
+export const GameMediaScraperFields = ['cover', 'background', 'logo', 'icon', 'wideCover'] as const
+
+export type GameMediaScraperField = (typeof GameMediaScraperFields)[number]
+
+export const GameScraperFieldCapabilities: Record<GameScraperField, ScraperCapabilities> = {
+  name: 'getGameMetadata',
+  originalName: 'getGameMetadata',
+  releaseDate: 'getGameMetadata',
+  description: 'getGameMetadata',
+  developers: 'getGameMetadata',
+  publishers: 'getGameMetadata',
+  genres: 'getGameMetadata',
+  platforms: 'getGameMetadata',
+  tags: 'getGameMetadata',
+  relatedSites: 'getGameMetadata',
+  extra: 'getGameMetadata',
+  score: 'getGameScore',
+  cover: 'getGameCovers',
+  background: 'getGameBackgrounds',
+  logo: 'getGameLogos',
+  icon: 'getGameIcons',
+  wideCover: 'getGameWideCovers'
+}
+
+// Empty/missing entries mean "follow the current/default data source".
+export type FieldDataSourceConfig = Partial<Record<GameScraperField, string>>
+
 // Define the complete update options type
 export interface GameMetadataUpdateOptions {
   /**
