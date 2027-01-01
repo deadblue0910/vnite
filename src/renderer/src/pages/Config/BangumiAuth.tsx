@@ -198,7 +198,11 @@ export function BangumiAuth(): React.JSX.Element {
       .filter((part) => Boolean(part && part.trim()))
       .join(' ') || '-'
   const expiresAt = status?.expiresAt || 0
-  const isExpired = method === 'oauth' && expiresAt > 0 && expiresAt <= Date.now()
+  const isExpired = expiresAt > 0 && expiresAt <= Date.now()
+  const manualExpiringSoon =
+    method === 'manual' &&
+    expiresAt > Date.now() &&
+    expiresAt - Date.now() <= 3 * 24 * 60 * 60 * 1000
   const isBusy = busyAction !== null
 
   return (
@@ -369,22 +373,26 @@ export function BangumiAuth(): React.JSX.Element {
           <div className={cn('text-muted-foreground')}>{t('scraper.bangumi.status.account')}</div>
           <div>{accountName}</div>
 
-          {method === 'oauth' && (
+          {expiresAt > 0 && (method === 'oauth' || method === 'manual') && (
             <>
               <div className={cn('text-muted-foreground')}>
                 {t('scraper.bangumi.status.expires')}
               </div>
               <div className={cn('space-y-1')}>
                 <div className={cn(isExpired && 'text-destructive')}>
-                  {expiresAt ? formatDateTime(expiresAt) : '-'}
+                  {formatDateTime(expiresAt)}
                 </div>
                 {isExpired ? (
                   <div className={cn('text-xs text-destructive')}>
                     {t('scraper.bangumi.status.expired')}
                   </div>
-                ) : status?.expiringSoon ? (
+                ) : method === 'oauth' && status?.expiringSoon ? (
                   <div className={cn('text-xs text-amber-600 dark:text-amber-400')}>
                     {t('scraper.bangumi.status.expiringSoon')}
+                  </div>
+                ) : manualExpiringSoon ? (
+                  <div className={cn('text-xs text-amber-600 dark:text-amber-400')}>
+                    {t('scraper.bangumi.status.manualExpiringSoon')}
                   </div>
                 ) : null}
               </div>

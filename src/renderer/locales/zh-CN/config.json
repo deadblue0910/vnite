@@ -526,6 +526,7 @@
         "expires": "有效期至",
         "expired": "已过期",
         "expiringSoon": "即将过期，将自动刷新",
+        "manualExpiringSoon": "即将过期，手动 Token 不会自动续期",
         "lastRefresh": "上次刷新",
         "waiting": "等待授权",
         "waitingDescription": "请在浏览器中完成 Bangumi 授权",

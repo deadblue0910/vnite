@@ -526,6 +526,7 @@
         "expires": "Expires At",
         "expired": "Expired",
         "expiringSoon": "Expiring soon, will refresh automatically",
+        "manualExpiringSoon": "Expiring soon; manual tokens do not refresh automatically",
         "lastRefresh": "Last Refresh",
         "waiting": "Waiting for authorization",
         "waitingDescription": "Complete Bangumi authorization in your browser",

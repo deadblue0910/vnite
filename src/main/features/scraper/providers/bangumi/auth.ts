@@ -9,6 +9,7 @@ import { ipcManager } from '~/core/ipc'
 const BANGUMI_API_BASE_URL = 'https://api.bgm.tv'
 const BANGUMI_OAUTH_AUTHORIZE_URL = 'https://bgm.tv/oauth/authorize'
 const BANGUMI_OAUTH_ACCESS_TOKEN_URL = 'https://bgm.tv/oauth/access_token'
+const BANGUMI_OAUTH_TOKEN_STATUS_URL = 'https://bgm.tv/oauth/token_status'
 const BANGUMI_USER_AGENT = 'ximu3/vnite/4.0.0-alpha.0 (https://github.com/ximu3/vnite)'
 const BANGUMI_OAUTH_TIMEOUT_MS = 5 * 60 * 1000
 const BANGUMI_REQUEST_TIMEOUT_MS = 15_000
@@ -21,6 +22,14 @@ interface BangumiTokenResponse {
   expires_in?: number | string
   token_type?: string
   scope?: unknown
+  user_id?: number | string
+  error?: string
+  error_description?: string
+  message?: string
+}
+
+interface BangumiTokenStatusResponse {
+  expires?: number | string
   user_id?: number | string
   error?: string
   error_description?: string
@@ -165,6 +174,7 @@ class BangumiAuthManager {
       accessToken: config?.accessToken || '',
       refreshToken: config?.refreshToken || '',
       expiresAt: config?.expiresAt || 0,
+      manualExpiresAt: config?.manualExpiresAt || 0,
       userId: config?.userId || 0,
       username: config?.username || '',
       nickname: config?.nickname || '',
@@ -217,7 +227,9 @@ class BangumiAuthManager {
       canRefresh = Boolean(config.refreshToken) && hasClientCredentials && !needsReauth
     } else if (config.authMethod === 'manual' && config.manualToken.trim()) {
       method = 'manual'
-      authorized = true
+      expiresAt = config.manualExpiresAt
+      const expired = expiresAt > 0 && expiresAt <= now
+      authorized = !expired
       username = config.username
       nickname = config.nickname
       userId = config.userId
@@ -320,6 +332,28 @@ class BangumiAuthManager {
     }
 
     return normalizeProfile(data)
+  }
+
+  private async fetchTokenStatus(token: string): Promise<number> {
+    try {
+      const response = await net.fetch(BANGUMI_OAUTH_TOKEN_STATUS_URL, {
+        method: 'POST',
+        headers: {
+          Accept: 'application/json',
+          'Content-Type': 'application/x-www-form-urlencoded',
+          'User-Agent': BANGUMI_USER_AGENT
+        },
+        body: new URLSearchParams({ access_token: token }).toString(),
+        signal: AbortSignal.timeout(BANGUMI_REQUEST_TIMEOUT_MS)
+      })
+      if (!response.ok) return 0
+      const data = (await response.json()) as BangumiTokenStatusResponse
+      const expires = Number(data.expires)
+      return Number.isFinite(expires) && expires > 0 ? expires * 1000 : 0
+    } catch (error) {
+      log.warn('[BangumiAuth] Failed to read Bangumi token status:', error)
+      return 0
+    }
   }
 
   private closePendingOAuth(): Promise<void> {
@@ -673,7 +707,8 @@ class BangumiAuthManager {
     }
 
     const manualToken = config.manualToken.trim()
-    if (manualToken) return manualToken
+    const manualExpiresAt = config.manualExpiresAt
+    if (manualToken && (manualExpiresAt <= 0 || manualExpiresAt > now)) return manualToken
     return getEnvToken()
   }
 
@@ -690,6 +725,7 @@ class BangumiAuthManager {
           : config.authMethod
       await this.updateConfig({
         manualToken: '',
+        manualExpiresAt: 0,
         authMethod: fallbackMethod,
         lastError: ''
       })
@@ -703,8 +739,10 @@ class BangumiAuthManager {
       await this.emitStatus()
       throw new Error(message)
     })
+    const expiresAt = await this.fetchTokenStatus(trimmed)
     await this.updateConfig({
       manualToken: trimmed,
+      manualExpiresAt: expiresAt,
       authMethod: 'manual',
       userId: profile.id,
       username: profile.username,
@@ -723,6 +761,7 @@ class BangumiAuthManager {
       accessToken: '',
       refreshToken: '',
       expiresAt: 0,
+      manualExpiresAt: 0,
       userId: 0,
       username: '',
       nickname: '',

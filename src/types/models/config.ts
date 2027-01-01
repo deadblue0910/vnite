@@ -276,6 +276,7 @@ export interface BangumiAuthConfig {
   accessToken: string
   refreshToken: string
   expiresAt: number
+  manualExpiresAt: number
   userId: number
   username: string
   nickname: string
@@ -607,6 +608,7 @@ export const DEFAULT_CONFIG_LOCAL_VALUES: Readonly<configLocalDocs> = {
     accessToken: '',
     refreshToken: '',
     expiresAt: 0,
+    manualExpiresAt: 0,
     userId: 0,
     username: '',
     nickname: '',
