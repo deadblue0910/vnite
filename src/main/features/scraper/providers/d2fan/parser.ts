@@ -7,6 +7,8 @@ const NAME_CHAR_REGEX = /[\u3040-\u30ff\u3400-\u9fffA-Za-zÀ-ÖØ-öø-ÿ]/
 
 const CHARACTER_SECTION_START_REGEX =
   /^(?:人物介绍|角色介绍|人物介紹|角色介紹|主要人物|登场人物|登场角色|主要角色|角色列表)\s*[:：]?\s*$/
+const GALLERY_SECTION_START_REGEX =
+  /^(?:CG|ＣＧ|CG鉴赏|CG鑑賞|CG预览|CG預覽|CG欣赏|CG欣賞|CG图片|CG圖片|CG集|CG集锦|CG集錦|游戏CG|遊戲CG|图片鉴赏|圖片鑑賞|游戏截图|遊戲截圖|截图|截圖|立绘|立繪|预览|預覽)\s*[:：]?\s*$/i
 const SECTION_END_REGEX =
   /^(?:图片鉴赏|圖片鑑賞|CG鉴赏|CG鑑賞|CG预览|CG預覽|游戏截图|遊戲截圖|相关音乐|相關音樂|音乐鉴赏|音樂鑑賞|下载|下載|资源|資源|评论|評論)\s*[:：]?\s*$/i
 const ROLE_LABEL_REGEX =
@@ -20,6 +22,8 @@ export interface D2fanCharacterData {
   cv: string[]
   description: string
   avatarUrl?: string
+  /** Additional character illustrations (full-body / costume variants) found in the character block. */
+  images?: string[]
 }
 
 export interface D2fanSearchItem {
@@ -72,12 +76,15 @@ interface CharacterBuilder {
   cv: string[]
   paragraphs: string[]
   avatarUrl?: string
+  images: string[]
 }
 
 interface CharacterExtractionState {
   inCharacters: boolean
+  inGallery: boolean
   current: CharacterBuilder | null
   characters: D2fanCharacterData[]
+  galleryImages: string[]
   pendingRelation?: string
 }
 
@@ -385,8 +392,10 @@ export function parseTopicPage(html: string, pageUri: URL): D2fanTopicPageData {
 function createExtractionState(): CharacterExtractionState {
   return {
     inCharacters: false,
+    inGallery: false,
     current: null,
-    characters: []
+    characters: [],
+    galleryImages: []
   }
 }
 
@@ -397,7 +406,13 @@ function finalizeCurrent(state: CharacterExtractionState): void {
 
   const description = current.paragraphs.join('\n').trim()
   if (!current.name) return
-  if (!description && !current.avatarUrl && current.cv.length === 0 && !current.reading) {
+  if (
+    !description &&
+    !current.avatarUrl &&
+    current.images.length === 0 &&
+    current.cv.length === 0 &&
+    !current.reading
+  ) {
     // Might be a role label line (e.g. "女主角"); keep it as pending relation for the next character.
     if (!state.pendingRelation) state.pendingRelation = current.name
     return
@@ -410,7 +425,8 @@ function finalizeCurrent(state: CharacterExtractionState): void {
     relation: current.relation,
     cv: current.cv,
     description,
-    avatarUrl: current.avatarUrl
+    avatarUrl: current.avatarUrl,
+    images: current.images.length > 0 ? Array.from(new Set(current.images)) : undefined
   })
 }
 
@@ -418,6 +434,7 @@ function isBlankCharacter(builder: CharacterBuilder): boolean {
   return (
     builder.cv.length === 0 &&
     builder.paragraphs.length === 0 &&
+    builder.images.length === 0 &&
     !builder.avatarUrl &&
     !builder.reading &&
     !builder.relation &&
@@ -473,6 +490,28 @@ function parseCharacterNameLine(
     }
   }
 
+  // Some 2dfan entries wrap the Japanese name in quotes, e.g. “みあ” MIA.
+  namePart = namePart
+    .replace(/^[\s"'“”‘’「」『』【】\u005B\u005D]+/, '')
+    .replace(/[\s"'“”‘’「」『』【】\u005B\u005D]+$/, '')
+    .replace(/["“”‘’「」『』\u005B\u005D]/g, '')
+    .trim()
+
+  // 2dfan often appends a Latin/romaji name after the Japanese name:
+  //   諏訪部 雪 SUWABE YUKI / デミトフ DAMYTHF / みあ MIA
+  // Keep the Japanese name as the canonical name and store the Latin spelling as an alias.
+  const latinSuffixMatch = namePart.match(
+    /^(.*?[\u3040-\u30ff\u3400-\u9fff])(?:\s*[/／]\s*|\s+)([A-Za-z][A-Za-z0-9\s.'’-]*)$/
+  )
+  if (latinSuffixMatch) {
+    const baseName = latinSuffixMatch[1].replace(/["'“”‘’「」『』\u005B\u005D]/g, '').trim()
+    const latinName = latinSuffixMatch[2].replace(/\s+/g, ' ').trim()
+    if (baseName && latinName) {
+      namePart = baseName
+      aliases.push(latinName)
+    }
+  }
+
   namePart = namePart
     .replace(/[\s\u3000]+/g, ' ')
     .replace(/^[-—:：\s]+|[-—:：\s]+$/g, '')
@@ -513,6 +552,30 @@ function processContentBlock(html: string, pageUri: URL, state: CharacterExtract
     const imageUrls = collectImageUrls($, $node, pageUri)
     const isHeadingTag = /^h[1-6]$/.test(tag)
 
+    // A trailing CG gallery section is not part of the game description.
+    // These images are collected separately and can be used as background candidates.
+    if (compact && compact.length <= 32 && GALLERY_SECTION_START_REGEX.test(compact)) {
+      finalizeCurrent(state)
+      state.inCharacters = false
+      state.inGallery = true
+      for (const url of imageUrls) {
+        if (!state.galleryImages.includes(url)) state.galleryImages.push(url)
+      }
+      return
+    }
+
+    if (state.inGallery) {
+      if (compact && CHARACTER_SECTION_START_REGEX.test(compact)) {
+        state.inGallery = false
+        state.inCharacters = true
+        return
+      }
+      for (const url of imageUrls) {
+        if (!state.galleryImages.includes(url)) state.galleryImages.push(url)
+      }
+      return
+    }
+
     if (!state.inCharacters) {
       if (compact && CHARACTER_SECTION_START_REGEX.test(compact)) {
         finalizeCurrent(state)
@@ -538,14 +601,23 @@ function processContentBlock(html: string, pageUri: URL, state: CharacterExtract
       return
     }
 
-    // Inside the character section: images are character portraits, not game description content.
+    // Inside the character section: images are character portraits or additional illustrations,
+    // not game description content.
     if (imageUrls.length > 0) {
       const builder = state.current
-      if (builder && !builder.avatarUrl) {
-        builder.avatarUrl = imageUrls[0]
-      }
-      if (compact && builder) {
-        builder.paragraphs.push(compact)
+      if (builder) {
+        const [first, ...rest] = imageUrls
+        if (!builder.avatarUrl) {
+          builder.avatarUrl = first
+          builder.images.push(...rest)
+        } else {
+          builder.images.push(...imageUrls)
+        }
+        // Image blocks sometimes carry short costume captions such as
+        // "（女体化前期） （女体化后期）"; do not add those labels as description paragraphs.
+        if (compact && (compact.length > 50 || /[。！？!?]/.test(compact))) {
+          builder.paragraphs.push(compact)
+        }
       }
       return
     }
@@ -572,7 +644,8 @@ function processContentBlock(html: string, pageUri: URL, state: CharacterExtract
         aliases: candidate.aliases,
         relation: state.pendingRelation,
         cv: candidate.cv || [],
-        paragraphs: []
+        paragraphs: [],
+        images: []
       }
       state.pendingRelation = undefined
       return
@@ -588,12 +661,16 @@ function processContentBlock(html: string, pageUri: URL, state: CharacterExtract
 
 /**
  * Processes 2dfan description pages in order, removes character introduction sections
- * from the game description and returns the extracted characters.
+ * and trailing CG gallery sections from the game description, and returns the extracted data.
  */
 export function extractCharactersAndStripDescription(
   pages: string[],
   pageUri: URL
-): { descriptionHtml: string; characters: D2fanCharacterData[] } {
+): {
+  descriptionHtml: string
+  characters: D2fanCharacterData[]
+  galleryImages: string[]
+} {
   const state = createExtractionState()
   const kept: string[] = []
 
@@ -606,6 +683,7 @@ export function extractCharactersAndStripDescription(
 
   return {
     descriptionHtml: kept.join('\n'),
-    characters: state.characters
+    characters: state.characters,
+    galleryImages: state.galleryImages
   }
 }

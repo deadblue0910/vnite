@@ -446,8 +446,10 @@
   },
   "scraper": {
     "title": "刮削器",
+    "description": "按功能划分：通用行为、各字段刮削源、各数据源专属设置。",
     "common": {
-      "title": "通用",
+      "title": "通用设置",
+      "description": "配置默认数据源以及添加游戏时的自动刮削行为。",
       "defaultDataSource": "默认数据源",
       "defaultDataSourceDescription": "选择默认数据源",
       "defaultMediaDataSource": "默认媒体数据源",
@@ -457,7 +459,7 @@
       "cacheDescriptionImages": "缓存简介内图片到本地",
       "cacheDescriptionImagesDescription": "将游戏简介中的图片下载并缓存到本地，以实现离线查看和加快加载速度",
       "fetchCharactersOnAdd": "添加游戏时自动刮削角色",
-      "fetchCharactersOnAddDescription": "添加游戏时合并获取角色信息：Bangumi 为主（角色列表、关系、CV、头像、原简介），月幕 YMGal 补充中文简介与别名，2DFan 补充中文角色介绍。",
+      "fetchCharactersOnAddDescription": "添加游戏时合并获取角色信息：角色列表以 Bangumi 为基准，月幕 YMGal 补充中文简介与别名，2DFan 补充中文角色介绍与额外立绘。",
       "fieldDataSources": {
         "title": "字段刮削源",
         "description": "为每个字段单独指定刮削数据源。选择“跟随默认”时沿用当前操作所选的数据源；指定源不可用或未找到内容时自动回退。",
@@ -578,6 +580,9 @@
     },
     "d2fan": {
       "title": "2DFan 设置",
+      "description": "配置 2DFan 站点访问、登录状态与主题页简介抓取。角色介绍和结尾 CG 鉴赏图会从简介中分离：角色介绍进入角色栏，CG 鉴赏图作为背景图候选。",
+      "siteSection": "站点与登录",
+      "descriptionSection": "简介与主题页抓取",
       "baseUrl": "站点域名",
       "baseUrlDescription": "2DFan 或其镜像站点地址，例如 https://2dfan.com 或 https://acgfan.top",
       "baseUrlPlaceholder": "https://2dfan.com",
@@ -590,7 +595,7 @@
       "browserLoggingIn": "等待浏览器登录...",
       "loginStatus": "登录状态：{{message}}",
       "fetchFullDescription": "获取完整简介",
-      "fetchFullDescriptionDescription": "从“继续阅读”主题页抓取完整游戏介绍，并自动剔除角色介绍部分；角色介绍会单独保存到角色栏，不再混在游戏简介中。",
+      "fetchFullDescriptionDescription": "从“继续阅读”主题页抓取完整游戏介绍，并自动剔除角色介绍与结尾 CG 鉴赏部分；角色介绍单独进入角色栏，CG 鉴赏图片作为背景图候选，简介更干净。",
       "maxDescriptionPages": "简介最大页数",
       "maxDescriptionPagesDescription": "限制主题页最多抓取的页数，防止异常页面请求过多。"
     },

@@ -7,6 +7,14 @@ export type GameList = {
 
 export type GameCharacterSource = 'bangumi' | 'ymgal' | '2dfan'
 
+export interface GameCharacterImage {
+  /** Remote illustration URL. */
+  url: string
+  /** Local attachment path inside the game document, e.g. images/characters/xxx-0.webp */
+  attachment?: string
+  updatedAt?: number
+}
+
 export interface GameCharacter {
   /** Stable identifier generated from the primary source. */
   id: string
@@ -33,6 +41,8 @@ export interface GameCharacter {
   /** Local attachment path inside the game document, e.g. images/characters/bangumi-123.webp */
   avatarAttachment?: string
   avatarUpdatedAt?: number
+  /** Additional character illustrations (full-body views / costume variants). */
+  images?: GameCharacterImage[]
   sources: GameCharacterSource[]
   sourceIds: {
     bangumi?: string

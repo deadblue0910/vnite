@@ -121,25 +121,51 @@ export async function cacheGameCharacterAvatars(
   gameId: string,
   characters: GameCharacter[]
 ): Promise<GameCharacter[]> {
-  const nextCharacters = characters.map((character) => ({ ...character }))
+  const nextCharacters: GameCharacter[] = characters.map((character) => ({
+    ...character,
+    images: character.images?.map((image) => ({ ...image }))
+  }))
   const results = await mapWithConcurrency(
     nextCharacters.map((character, index) => ({ character, index })),
     4,
     async ({ character, index }) => {
-      if (!character.avatarUrl) return false
       const safeId = getSafeCharacterId(character.id)
-      try {
-        await GameDBManager.setGameCharacterAvatar(gameId, safeId, character.avatarUrl)
-        nextCharacters[index] = {
-          ...character,
-          avatarAttachment: `images/characters/${safeId}.webp`,
-          avatarUpdatedAt: Date.now()
+      let changed = false
+      const nextCharacter: GameCharacter = { ...character }
+
+      if (character.avatarUrl) {
+        try {
+          await GameDBManager.setGameCharacterAvatar(gameId, safeId, character.avatarUrl)
+          nextCharacter.avatarAttachment = `images/characters/${safeId}.webp`
+          nextCharacter.avatarUpdatedAt = Date.now()
+          changed = true
+        } catch (error) {
+          log.warn(`[Characters] Failed to cache avatar for ${character.id}:`, error)
         }
-        return true
-      } catch (error) {
-        log.warn(`[Characters] Failed to cache avatar for ${character.id}:`, error)
-        return false
       }
+
+      if (character.images?.length) {
+        const nextImages = [...character.images]
+        for (let imageIndex = 0; imageIndex < nextImages.length; imageIndex++) {
+          const image = nextImages[imageIndex]
+          if (!image?.url) continue
+          try {
+            await GameDBManager.setGameCharacterImage(gameId, safeId, imageIndex, image.url)
+            nextImages[imageIndex] = {
+              ...image,
+              attachment: `images/characters/${safeId}-${imageIndex}.webp`,
+              updatedAt: Date.now()
+            }
+            changed = true
+          } catch (error) {
+            log.warn(`[Characters] Failed to cache image ${imageIndex} for ${character.id}:`, error)
+          }
+        }
+        nextCharacter.images = nextImages
+      }
+
+      nextCharacters[index] = nextCharacter
+      return changed
     }
   )
   if (results.some(Boolean)) {

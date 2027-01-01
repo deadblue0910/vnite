@@ -27,6 +27,7 @@ interface D2fanSubjectBundle {
   subject: D2fanSubjectPageData
   descriptionHtml: string
   characters: D2fanCharacterData[]
+  galleryImages: string[]
   subjectUrl: string
 }
 
@@ -265,16 +266,19 @@ export async function getD2fanSubjectBundle(subjectId: string): Promise<D2fanSub
   const descriptionPages =
     config.fetchFullDescription && topicContents.length > 0 ? topicContents : [subject.introHtml]
   const descriptionResult = extractCharactersAndStripDescription(descriptionPages, finalUrl)
-  const characters =
+  const topicResult =
     topicContents.length > 0
-      ? extractCharactersAndStripDescription(topicContents, topicUri).characters
-      : descriptionResult.characters
+      ? extractCharactersAndStripDescription(topicContents, topicUri)
+      : descriptionResult
+  const characters = topicResult.characters
+  const galleryImages = topicResult.galleryImages
 
   const subjectUrl = resolveUrl(subjectPath, `${config.baseUrl}/`)
   const bundle: D2fanSubjectBundle = {
     subject,
     descriptionHtml: descriptionResult.descriptionHtml,
     characters,
+    galleryImages,
     subjectUrl
   }
   subjectBundleCache.set(key, { expiresAt: Date.now() + CACHE_TTL_MS, data: bundle })
@@ -371,6 +375,7 @@ export async function getD2fanCharacters(identifier: ScraperIdentifier): Promise
     descriptionZhSource: '2dfan',
     description2dfan: character.description,
     avatarUrl: character.avatarUrl,
+    images: character.images?.map((url) => ({ url })),
     sources: ['2dfan'],
     sourceIds: { d2fan: `${subjectId}:${index}` },
     order: index
@@ -403,7 +408,17 @@ export async function getD2fanCovers(identifier: ScraperIdentifier): Promise<str
 }
 
 export async function getD2fanBackgrounds(identifier: ScraperIdentifier): Promise<string[]> {
-  return await getD2fanCovers(identifier)
+  const subjectId = await resolveD2fanSubjectId(identifier)
+  if (!subjectId) return []
+  try {
+    const bundle = await getD2fanSubjectBundle(subjectId)
+    const candidates = [...bundle.galleryImages]
+    if (bundle.subject.coverUrl) candidates.push(bundle.subject.coverUrl)
+    return Array.from(new Set(candidates))
+  } catch (error) {
+    if (isHttpError(error, 404)) return []
+    throw error
+  }
 }
 
 export async function checkD2fanExists(identifier: ScraperIdentifier): Promise<boolean> {

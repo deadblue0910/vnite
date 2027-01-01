@@ -233,6 +233,7 @@
         "chineseIntroduction": "Chinese introduction",
         "twodfanIntroduction": "2DFan character introduction",
         "originalIntroduction": "Bangumi original introduction",
+        "illustrations": "Character Illustrations",
         "fromSource": "from {{source}}",
         "noIntroduction": "No character introduction",
         "sources": {

@@ -379,6 +379,26 @@ export class GameDBManager {
     }
   }
 
+  static async setGameCharacterImage(
+    gameId: string,
+    characterId: string,
+    imageIndex: number,
+    image: Buffer | string
+  ): Promise<void> {
+    try {
+      const webp = await convertToWebP(image)
+      await baseDBManager.putAttachment(
+        this.DB_NAME,
+        gameId,
+        `images/characters/${characterId}-${imageIndex}.webp`,
+        webp
+      )
+    } catch (error) {
+      log.error('[GameDB] Error setting game character image:', error)
+      throw error
+    }
+  }
+
   static async getGameImage<T extends 'buffer' | 'file' = 'buffer'>(
     gameId: string,
     type: GameMediaType,

@@ -82,11 +82,25 @@ export function findBestCharacterMatch(
   return null
 }
 
+function normalizeCharacterImages(images: GameCharacter['images']): GameCharacter['images'] {
+  if (!images?.length) return undefined
+  const result: NonNullable<GameCharacter['images']> = []
+  const seen = new Set<string>()
+  for (const image of images) {
+    const url = image?.url?.trim()
+    if (!url || seen.has(url)) continue
+    seen.add(url)
+    result.push({ ...image, url })
+  }
+  return result.length ? result : undefined
+}
+
 function normalizeCharacter(character: GameCharacter): GameCharacter {
   return {
     ...character,
     aliases: Array.from(new Set((character.aliases || []).filter(Boolean))),
     cv: Array.from(new Set((character.cv || []).filter(Boolean))),
+    images: normalizeCharacterImages(character.images),
     sources: Array.from(new Set(character.sources || [])),
     sourceIds: { ...(character.sourceIds || {}) }
   }
@@ -137,6 +151,18 @@ function mergeCharacter(
   const cv = [...(target.cv || [])]
   addUniqueValues(cv, supplement.cv)
   target.cv = cv
+
+  if (supplement.images?.length) {
+    const images = [...(target.images || [])]
+    const urls = new Set(images.map((image) => image.url))
+    for (const image of supplement.images) {
+      if (!urls.has(image.url)) {
+        urls.add(image.url)
+        images.push(image)
+      }
+    }
+    target.images = images
+  }
 
   if (!target.avatarUrl && supplement.avatarUrl) {
     target.avatarUrl = supplement.avatarUrl

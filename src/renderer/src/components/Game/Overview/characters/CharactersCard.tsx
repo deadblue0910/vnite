@@ -1,8 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
-import type { GameCharacter } from '@appTypes/utils'
+import type { GameCharacter, GameCharacterImage } from '@appTypes/utils'
 import { Badge } from '@ui/badge'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@ui/dialog'
 import { SeparatorDashed } from '@ui/separator-dashed'
@@ -65,6 +65,57 @@ function CharacterAvatar({
   )
 }
 
+function CharacterImage({
+  gameId,
+  image,
+  alt,
+  className = ''
+}: {
+  gameId: string
+  image: GameCharacterImage
+  alt: string
+  className?: string
+}): React.JSX.Element {
+  const [localFailed, setLocalFailed] = useState(false)
+  const [remoteFailed, setRemoteFailed] = useState(false)
+  const attachmentUrl = image.attachment
+    ? `attachment://game/${gameId}/${image.attachment}?t=${image.updatedAt || 0}`
+    : ''
+  const remoteUrl = image.url || ''
+
+  if (attachmentUrl && !localFailed) {
+    return (
+      <img
+        src={attachmentUrl}
+        alt={alt}
+        className={cn('h-full w-full', className)}
+        loading="lazy"
+        onError={() => setLocalFailed(true)}
+      />
+    )
+  }
+  if (remoteUrl && !remoteFailed) {
+    return (
+      <img
+        src={remoteUrl}
+        alt={alt}
+        className={cn('h-full w-full', className)}
+        loading="lazy"
+        referrerPolicy="no-referrer"
+        onError={() => setRemoteFailed(true)}
+      />
+    )
+  }
+  return (
+    <span
+      className={cn(
+        'flex h-full w-full items-center justify-center text-muted-foreground icon-[mdi--image-off-outline]',
+        className
+      )}
+    ></span>
+  )
+}
+
 function CharacterDialog({
   gameId,
   character,
@@ -77,6 +128,12 @@ function CharacterDialog({
   onOpenChange: (open: boolean) => void
 }): React.JSX.Element {
   const { t } = useTranslation('game')
+  const [previewImageIndex, setPreviewImageIndex] = useState<number | null>(null)
+
+  useEffect(() => {
+    setPreviewImageIndex(null)
+  }, [character?.id])
+
   if (!character) {
     return <Dialog open={open} onOpenChange={onOpenChange} />
   }
@@ -97,6 +154,11 @@ function CharacterDialog({
     character.description2dfan && character.description2dfan !== character.descriptionZh
   )
   const displayName = getDisplayName(character)
+  const images = character.images || []
+  const previewImage =
+    previewImageIndex !== null && previewImageIndex >= 0 && previewImageIndex < images.length
+      ? images[previewImageIndex]
+      : null
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -160,6 +222,57 @@ function CharacterDialog({
             )}
           </div>
         </div>
+
+        {images.length > 0 && (
+          <section className={cn('space-y-2')}>
+            <div className={cn('flex items-center gap-2 text-sm font-medium')}>
+              {t('detail.overview.characters.illustrations')}
+              <span className={cn('text-xs font-normal text-muted-foreground')}>
+                {images.length}
+              </span>
+            </div>
+            {previewImage && (
+              <button
+                type="button"
+                onClick={() => setPreviewImageIndex(null)}
+                className={cn(
+                  'block max-h-[420px] w-full overflow-hidden rounded-md border bg-muted/30 p-2'
+                )}
+                title={t('detail.overview.characters.illustrations')}
+              >
+                <CharacterImage
+                  gameId={gameId}
+                  image={previewImage}
+                  alt={displayName}
+                  className="max-h-[400px] object-contain"
+                />
+              </button>
+            )}
+            <div className={cn('grid grid-cols-3 gap-2 sm:grid-cols-4')}>
+              {images.map((image, index) => (
+                <button
+                  key={`${image.url}-${index}`}
+                  type="button"
+                  onClick={() =>
+                    setPreviewImageIndex((current) => (current === index ? null : index))
+                  }
+                  className={cn(
+                    'aspect-[3/4] overflow-hidden rounded-md border bg-muted/30 p-1 transition-colors hover:border-primary',
+                    previewImageIndex === index && 'border-primary ring-1 ring-primary'
+                  )}
+                  title={displayName}
+                >
+                  <CharacterImage
+                    gameId={gameId}
+                    image={image}
+                    alt={`${displayName} ${index + 1}`}
+                    className="object-contain"
+                  />
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
 
         <div className={cn('space-y-4 text-sm')}>
           {hasZh && (

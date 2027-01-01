@@ -233,6 +233,7 @@
         "chineseIntroduction": "中文介绍",
         "twodfanIntroduction": "2DFan 角色介绍",
         "originalIntroduction": "Bangumi 原文介绍",
+        "illustrations": "角色立绘",
         "fromSource": "来自 {{source}}",
         "noIntroduction": "暂无角色介绍",
         "sources": {

@@ -446,8 +446,10 @@
   },
   "scraper": {
     "title": "Scraper",
+    "description": "Organized by function: general behavior, per-field scraping sources, and provider-specific settings.",
     "common": {
-      "title": "Common",
+      "title": "General Settings",
+      "description": "Configure default data sources and automatic scraping behavior when adding games.",
       "defaultDataSource": "Default Data Source",
       "defaultDataSourceDescription": "Choose default data source",
       "defaultMediaDataSource": "Default Media Data Source",
@@ -457,7 +459,7 @@
       "cacheDescriptionImages": "Cache Description Images",
       "cacheDescriptionImagesDescription": "Download and cache images in game descriptions locally for offline viewing and faster loading",
       "fetchCharactersOnAdd": "Scrape characters when adding games",
-      "fetchCharactersOnAddDescription": "Merge character information when adding a game: Bangumi is primary (character list, relation, CV, avatar, original summary), YMGal supplements Chinese introductions and aliases, and 2DFan supplements Chinese character introductions.",
+      "fetchCharactersOnAddDescription": "Merge character information when adding a game: the character list is based on Bangumi, YMGal supplements Chinese introductions and aliases, and 2DFan supplements Chinese character introductions and additional illustrations.",
       "fieldDataSources": {
         "title": "Field Scraping Sources",
         "description": "Choose a scraping source for each field individually. \"Follow default\" keeps the source selected for the current operation; if the configured source is unavailable or returns no data, the app falls back automatically.",
@@ -578,6 +580,9 @@
     },
     "d2fan": {
       "title": "2DFan Settings",
+      "description": "Configure 2DFan site access, login status, and topic-page description scraping. Character introductions and trailing CG galleries are separated from the description: characters go to the Characters section, and CG images become background candidates.",
+      "siteSection": "Site & Login",
+      "descriptionSection": "Description & Topic Scraping",
       "baseUrl": "Site Domain",
       "baseUrlDescription": "2DFan or a mirror site address, such as https://2dfan.com or https://acgfan.top",
       "baseUrlPlaceholder": "https://2dfan.com",
@@ -590,7 +595,7 @@
       "browserLoggingIn": "Waiting for browser login...",
       "loginStatus": "Login status: {{message}}",
       "fetchFullDescription": "Fetch Full Description",
-      "fetchFullDescriptionDescription": "Fetch the full game introduction from the “Continue reading” topic pages and automatically remove character introduction sections. Character introductions are saved separately in the Characters section instead of being kept in the game description.",
+      "fetchFullDescriptionDescription": "Fetch the full game introduction from the “Continue reading” topic pages and automatically remove character introduction and trailing CG gallery sections. Character introductions are saved in the Characters section and CG gallery images become background candidates, keeping the description clean.",
       "maxDescriptionPages": "Max Description Pages",
       "maxDescriptionPagesDescription": "Limit the number of topic pages fetched to avoid excessive requests on abnormal pages."
     },
