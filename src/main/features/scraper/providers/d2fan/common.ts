@@ -2,6 +2,7 @@ import type { D2fanConfig } from '@appTypes/models'
 import type { GameCharacter, GameList, GameMetadata, ScraperIdentifier } from '@appTypes/utils'
 import { ConfigDBManager } from '~/core/database'
 import { isHttpError, logScraperError } from '../../errors'
+import { normalizeCharacterDescription } from '../../services/characterUtils'
 import { createScraperFetch } from '../../request'
 import {
   extractCharactersAndStripDescription,
@@ -363,23 +364,25 @@ export async function getD2fanCharacters(identifier: ScraperIdentifier): Promise
     throw error
   }
 
-  return bundle.characters.map((character, index) => ({
-    id: `2dfan-${subjectId}-${index}`,
-    name: character.name,
-    reading: character.reading,
-    aliases: character.aliases,
-    relation: character.relation,
-    cv: character.cv,
-    description: undefined,
-    descriptionZh: character.description,
-    descriptionZhSource: '2dfan',
-    description2dfan: character.description,
-    avatarUrl: character.avatarUrl,
-    images: character.images?.map((url) => ({ url })),
-    sources: ['2dfan'],
-    sourceIds: { d2fan: `${subjectId}:${index}` },
-    order: index
-  }))
+  return bundle.characters.map((character, index) => {
+    const description = normalizeCharacterDescription(character.description)
+    return {
+      id: `2dfan-${subjectId}-${index}`,
+      name: character.name,
+      reading: character.reading,
+      aliases: character.aliases,
+      relation: character.relation,
+      cv: character.cv,
+      description: undefined,
+      descriptionZh: description,
+      descriptionZhSource: description ? '2dfan' : undefined,
+      avatarUrl: character.avatarUrl,
+      images: character.images?.map((url) => ({ url })),
+      sources: ['2dfan'],
+      sourceIds: { d2fan: `${subjectId}:${index}` },
+      order: index
+    }
+  })
 }
 
 export async function getD2fanScore(identifier: ScraperIdentifier): Promise<number | null> {

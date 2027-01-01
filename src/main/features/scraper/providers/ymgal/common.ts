@@ -3,7 +3,7 @@ import { GameCharacter, GameList, GameMetadata, ScraperIdentifier } from '@appTy
 import * as cheerio from 'cheerio'
 import { isHttpError, logScraperError } from '../../errors'
 import { createScraperFetch, readScraperJson } from '../../request'
-import { mapWithConcurrency } from '../../services/characterUtils'
+import { mapWithConcurrency, normalizeCharacterDescription } from '../../services/characterUtils'
 import { getGameBackgroundsFromVNDB, getGameCoverFromVNDB } from '../vndb/api'
 import {
   GameDetailResponse,
@@ -356,7 +356,7 @@ export async function getYMGalCharacters(identifier: ScraperIdentifier): Promise
       const extensionNames = getYMGalExtensionNames(detail)
       const reading = extensionNames.find((value) => KANA_REGEX.test(value))
       const cvName = await resolveCvName(ref.cvId)
-      const introduction = detail.introduction?.trim() || undefined
+      const introduction = normalizeCharacterDescription(detail.introduction)
 
       return {
         id: `ymgal-${detail.cid}`,

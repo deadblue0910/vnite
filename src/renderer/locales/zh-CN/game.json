@@ -231,7 +231,6 @@
         "birthday": "生日",
         "gender": "性别",
         "chineseIntroduction": "中文介绍",
-        "twodfanIntroduction": "2DFan 角色介绍",
         "originalIntroduction": "Bangumi 原文介绍",
         "illustrations": "角色立绘",
         "fromSource": "来自 {{source}}",

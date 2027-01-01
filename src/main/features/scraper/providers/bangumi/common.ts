@@ -3,7 +3,7 @@ import { GameCharacter, GameList, GameMetadata, ScraperIdentifier } from '@appTy
 import i18next from 'i18next'
 import { isHttpError } from '../../errors'
 import { createScraperFetch, readScraperJson } from '../../request'
-import { mapWithConcurrency } from '../../services/characterUtils'
+import { mapWithConcurrency, normalizeCharacterDescription } from '../../services/characterUtils'
 import { getGameBackgroundsFromVNDB } from '../vndb/api'
 import { bangumiAuthManager } from './auth'
 import {
@@ -430,7 +430,7 @@ export async function getBangumiCharacters(
       reading,
       relation: base.relation || undefined,
       cv,
-      description: detail?.summary?.trim() || undefined,
+      description: normalizeCharacterDescription(detail?.summary),
       gender: genderValue,
       birthday: detail ? formatCharacterBirthday(detail) : undefined,
       avatarUrl,

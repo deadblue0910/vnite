@@ -14,6 +14,31 @@ function getDisplayName(character: GameCharacter): string {
   return character.nameCn || character.name || character.aliases?.[0] || '?'
 }
 
+function normalizeCharacterIntro(value: string | undefined | null): string {
+  if (!value) return ''
+
+  const lines = value
+    .replace(/\r\n?/g, '\n')
+    .replace(/\u00a0/g, ' ')
+    .replace(/[\u200b-\u200d\ufeff]/g, '')
+    .split('\n')
+    .map((line) => line.replace(/[ \t\u3000]+/g, ' ').trim())
+
+  const normalized: string[] = []
+  for (const line of lines) {
+    if (!line) {
+      if (normalized.length === 0 || normalized[normalized.length - 1] === '') continue
+      normalized.push('')
+      continue
+    }
+    normalized.push(line)
+  }
+  while (normalized.length > 0 && normalized[normalized.length - 1] === '') {
+    normalized.pop()
+  }
+  return normalized.join('\n').trim()
+}
+
 function CharacterAvatar({
   gameId,
   character,
@@ -146,13 +171,10 @@ function CharacterDialog({
         : character.descriptionZhSource === 'bangumi'
           ? t('detail.overview.characters.sources.bangumi')
           : ''
-  const hasZh = Boolean(character.descriptionZh)
-  const hasBangumi = Boolean(
-    character.description && character.description !== character.descriptionZh
-  )
-  const has2dfan = Boolean(
-    character.description2dfan && character.description2dfan !== character.descriptionZh
-  )
+  const chineseIntro = normalizeCharacterIntro(character.descriptionZh)
+  const bangumiIntro = normalizeCharacterIntro(character.description)
+  const hasZh = Boolean(chineseIntro)
+  const hasBangumi = Boolean(bangumiIntro && bangumiIntro !== chineseIntro)
   const displayName = getDisplayName(character)
   const images = character.images || []
   const previewImage =
@@ -285,25 +307,7 @@ function CharacterDialog({
                   </span>
                 )}
               </div>
-              <div className={cn('whitespace-pre-line leading-7 opacity-90')}>
-                {character.descriptionZh}
-              </div>
-            </section>
-          )}
-
-          {has2dfan && (
-            <section className={cn('space-y-1.5')}>
-              <div className={cn('flex items-center gap-2 font-medium')}>
-                {t('detail.overview.characters.twodfanIntroduction')}
-                <span className={cn('text-xs font-normal text-muted-foreground')}>
-                  {t('detail.overview.characters.fromSource', {
-                    source: t('detail.overview.characters.sources.2dfan')
-                  })}
-                </span>
-              </div>
-              <div className={cn('whitespace-pre-line leading-7 opacity-90')}>
-                {character.description2dfan}
-              </div>
+              <div className={cn('whitespace-pre-line leading-7 opacity-90')}>{chineseIntro}</div>
             </section>
           )}
 
@@ -318,12 +322,12 @@ function CharacterDialog({
                 </span>
               </div>
               <div className={cn('whitespace-pre-line leading-7 text-muted-foreground')}>
-                {character.description}
+                {bangumiIntro}
               </div>
             </section>
           )}
 
-          {!hasZh && !hasBangumi && !has2dfan && (
+          {!hasZh && !hasBangumi && (
             <div className={cn('text-sm text-muted-foreground')}>
               {t('detail.overview.characters.noIntroduction')}
             </div>
@@ -413,7 +417,9 @@ export function CharactersCard({
             <div className={cn('grid grid-cols-1 xl:grid-cols-2 gap-3')}>
               {list.map((character, index) => {
                 const displayName = getDisplayName(character)
-                const description = character.descriptionZh || character.description || ''
+                const description =
+                  normalizeCharacterIntro(character.descriptionZh) ||
+                  normalizeCharacterIntro(character.description)
                 return (
                   <button
                     key={character.id || `${displayName}-${index}`}

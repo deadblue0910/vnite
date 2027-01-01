@@ -1,4 +1,5 @@
 import * as cheerio from 'cheerio'
+import { normalizeCharacterDescription } from '../../services/characterUtils'
 
 const SUBJECT_ID_REGEX = /\/subjects\/(\d+)/i
 const WHITESPACE_REGEX = /\s+/g
@@ -11,6 +12,8 @@ const GALLERY_SECTION_START_REGEX =
   /^(?:CG|ＣＧ|CG鉴赏|CG鑑賞|CG预览|CG預覽|CG欣赏|CG欣賞|CG图片|CG圖片|CG集|CG集锦|CG集錦|游戏CG|遊戲CG|图片鉴赏|圖片鑑賞|游戏截图|遊戲截圖|截图|截圖|立绘|立繪|预览|預覽)\s*[:：]?\s*$/i
 const SECTION_END_REGEX =
   /^(?:图片鉴赏|圖片鑑賞|CG鉴赏|CG鑑賞|CG预览|CG預覽|游戏截图|遊戲截圖|相关音乐|相關音樂|音乐鉴赏|音樂鑑賞|下载|下載|资源|資源|评论|評論)\s*[:：]?\s*$/i
+const ROLE_LABEL_EXCLUDE_REGEX =
+  /[。！？!?、；;：:，,「」『』“”"'‘’（）()［］[\]【】<>《》〈〉—…\r\n]/
 const ROLE_LABEL_REGEX =
   /^(?:主人公|男主角|女主角|男主|女主|主要角色|主角|配角|反派|其他角色|其他|老师|老师役|母亲|父亲|青梅竹马|青梅竹馬|青梅竹马角色|亲戚|家人)$/
 
@@ -409,7 +412,7 @@ function finalizeCurrent(state: CharacterExtractionState): void {
   if (!current) return
   state.current = null
 
-  const description = current.paragraphs.join('\n').trim()
+  const description = normalizeCharacterDescription(current.paragraphs.join('\n')) || ''
   if (!current.name) return
   if (
     !description &&
@@ -541,6 +544,93 @@ function parseCharacterNameLine(
   }
 }
 
+function looksLikeRelationLabel(rawText: string): boolean {
+  const line = cleanText(rawText)
+    .replace(/\u3000/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+  if (!line || line.length > 12) return false
+  if (ROLE_LABEL_REGEX.test(line)) return true
+  if (ROLE_LABEL_EXCLUDE_REGEX.test(line)) return false
+  return /[\u3040-\u30ff\u3400-\u9fffA-Za-z]/.test(line)
+}
+
+function parseCvValue(value: string): string[] {
+  return value
+    .split(/[、,，/／]/)
+    .map(cleanCvName)
+    .filter(Boolean)
+}
+
+function parseStandaloneCvLine(value: string): string[] | null {
+  const match = cleanText(value).match(/^(?:CV|ＣＶ)\s*[:：]\s*(.+)$/i)
+  if (!match) return null
+  const cv = parseCvValue(match[1])
+  return cv.length > 0 ? cv : null
+}
+
+function parseMultilineCharacterHeader(
+  rawText: string
+): Omit<D2fanCharacterData, 'description' | 'avatarUrl'> | null {
+  const lines = rawText
+    .split(/\r?\n/)
+    .map((line) =>
+      line
+        .replace(/\u3000/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+    )
+    .filter(Boolean)
+  if (lines.length < 2) return null
+
+  // 2dfan entries often put a relation heading and the name/CV on separate
+  // lines inside one paragraph, e.g.:
+  //   主人公<br>田中 美希男 （たなか みきお）
+  //   妻子<br>爱宫 麻衣 （えのみや まい） CV：風花ましろ
+  if (looksLikeRelationLabel(lines[0])) {
+    const relation = cleanText(lines[0])
+    for (let index = 1; index < lines.length; index++) {
+      const candidate = parseCharacterNameLine(lines[index], false)
+      if (!candidate) continue
+
+      let cv = [...candidate.cv]
+      let valid = true
+      for (const restLine of lines.slice(index + 1)) {
+        const restCv = parseStandaloneCvLine(restLine)
+        if (!restCv) {
+          valid = false
+          break
+        }
+        cv = Array.from(new Set([...cv, ...restCv]))
+      }
+      if (!valid) continue
+
+      return {
+        ...candidate,
+        cv,
+        relation
+      }
+    }
+  }
+
+  // Alternative layout: name line followed by a standalone CV line.
+  const firstCandidate = parseCharacterNameLine(lines[0], false)
+  if (
+    firstCandidate &&
+    (firstCandidate.cv.length > 0 || firstCandidate.reading || firstCandidate.aliases?.length)
+  ) {
+    let cv = [...firstCandidate.cv]
+    for (const restLine of lines.slice(1)) {
+      const restCv = parseStandaloneCvLine(restLine)
+      if (!restCv) return null
+      cv = Array.from(new Set([...cv, ...restCv]))
+    }
+    return { ...firstCandidate, cv }
+  }
+
+  return null
+}
+
 function processContentBlock(html: string, pageUri: URL, state: CharacterExtractionState): string {
   if (!html || !html.trim()) return ''
 
@@ -634,7 +724,9 @@ function processContentBlock(html: string, pageUri: URL, state: CharacterExtract
       return
     }
 
-    const candidate = parseCharacterNameLine(text, $node.find('br').length > 0)
+    const candidate = text.includes('\n')
+      ? parseMultilineCharacterHeader(text)
+      : parseCharacterNameLine(text, false)
     if (candidate) {
       if (state.current && isBlankCharacter(state.current)) {
         if (!state.pendingRelation) state.pendingRelation = state.current.name
@@ -647,7 +739,7 @@ function processContentBlock(html: string, pageUri: URL, state: CharacterExtract
         name: candidate.name,
         reading: candidate.reading,
         aliases: candidate.aliases,
-        relation: state.pendingRelation,
+        relation: candidate.relation || state.pendingRelation,
         cv: candidate.cv || [],
         paragraphs: [],
         images: []

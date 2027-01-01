@@ -1,6 +1,5 @@
 import type { GameCharacter, GameCharacterSource } from '@appTypes/utils'
-
-const KANA_REGEX = /[\u3040-\u30ff]/
+import { normalizeCharacterDescription } from './characterUtils'
 
 export function normalizeCharacterKey(value: string | undefined | null): string {
   if (!value) return ''
@@ -26,13 +25,20 @@ function getCvKeys(character: Partial<GameCharacter>): string[] {
   return Array.from(new Set((character.cv || []).map(normalizeCharacterKey).filter(Boolean)))
 }
 
-function isMostlyChinese(text: string | undefined): boolean {
+export function isMostlyChinese(text: string | undefined): boolean {
   if (!text) return false
-  const compact = text.replace(/\s+/g, '')
+  const compact = text.replace(/[\s\u3000\u00a0\u200b-\u200d\ufeff]+/g, '')
   if (!compact) return false
-  if (KANA_REGEX.test(compact)) return false
+
+  const kanaCount = (compact.match(/[\u3040-\u30ff]/g) || []).length
   const hanCount = (compact.match(/[\u3400-\u9fff]/g) || []).length
-  return hanCount >= Math.max(2, compact.length * 0.2)
+  const latinCount = (compact.match(/[A-Za-z]/g) || []).length
+  if (hanCount < 2) return false
+
+  // Chinese descriptions sometimes mention Japanese names containing a few
+  // kana; Japanese summaries contain a far higher kana-to-han ratio.
+  if (kanaCount > Math.max(2, Math.round(hanCount * 0.35))) return false
+  return hanCount >= (hanCount + kanaCount + latinCount) * 0.1
 }
 
 export function findBestCharacterMatch(
@@ -95,14 +101,45 @@ function normalizeCharacterImages(images: GameCharacter['images']): GameCharacte
   return result.length ? result : undefined
 }
 
+const DESCRIPTION_SOURCE_PRIORITY: Record<GameCharacterSource, number> = {
+  bangumi: 3,
+  ymgal: 2,
+  '2dfan': 1
+}
+
+function applyChineseDescription(
+  target: GameCharacter,
+  value: string | undefined,
+  source: GameCharacterSource
+): void {
+  const description = normalizeCharacterDescription(value)
+  if (!description || !isMostlyChinese(description)) return
+
+  const currentPriority = target.descriptionZhSource
+    ? DESCRIPTION_SOURCE_PRIORITY[target.descriptionZhSource] || 0
+    : 0
+  if (!target.descriptionZh || DESCRIPTION_SOURCE_PRIORITY[source] > currentPriority) {
+    target.descriptionZh = description
+    target.descriptionZhSource = source
+  }
+}
+
 function normalizeCharacter(character: GameCharacter): GameCharacter {
+  const { description2dfan: _legacyDescription2dfan, ...rest } = character as GameCharacter & {
+    /** Legacy field from older versions; Chinese introductions are unified in descriptionZh. */
+    description2dfan?: string
+  }
+  void _legacyDescription2dfan
+
   return {
-    ...character,
-    aliases: Array.from(new Set((character.aliases || []).filter(Boolean))),
-    cv: Array.from(new Set((character.cv || []).filter(Boolean))),
-    images: normalizeCharacterImages(character.images),
-    sources: Array.from(new Set(character.sources || [])),
-    sourceIds: { ...(character.sourceIds || {}) }
+    ...rest,
+    description: normalizeCharacterDescription(rest.description),
+    descriptionZh: normalizeCharacterDescription(rest.descriptionZh),
+    aliases: Array.from(new Set((rest.aliases || []).filter(Boolean))),
+    cv: Array.from(new Set((rest.cv || []).filter(Boolean))),
+    images: normalizeCharacterImages(rest.images),
+    sources: Array.from(new Set(rest.sources || [])),
+    sourceIds: { ...(rest.sourceIds || {}) }
   }
 }
 
@@ -172,30 +209,12 @@ function mergeCharacter(
     target.description = supplement.description
   }
 
-  if (source === 'ymgal' && supplement.descriptionZh) {
-    if (target.descriptionZhSource !== 'ymgal') {
-      target.descriptionZh = supplement.descriptionZh
-      target.descriptionZhSource = 'ymgal'
-    }
+  if (source === 'ymgal') {
+    applyChineseDescription(target, supplement.descriptionZh, 'ymgal')
   }
 
   if (source === '2dfan') {
-    const intro = supplement.description2dfan || supplement.descriptionZh
-    if (intro) {
-      target.description2dfan = intro
-      if (!target.descriptionZh || target.descriptionZhSource !== 'ymgal') {
-        target.descriptionZh = intro
-        target.descriptionZhSource = '2dfan'
-      }
-    }
-  }
-
-  if (!target.descriptionZh && supplement.descriptionZh) {
-    target.descriptionZh = supplement.descriptionZh
-    target.descriptionZhSource = supplement.descriptionZhSource
-  }
-  if (!target.description2dfan && supplement.description2dfan) {
-    target.description2dfan = supplement.description2dfan
+    applyChineseDescription(target, supplement.descriptionZh, '2dfan')
   }
 }
 
@@ -238,14 +257,24 @@ export function mergeGameCharacters({
   ymgal: GameCharacter[]
   d2fan: GameCharacter[]
 }): GameCharacter[] {
-  const merged: GameCharacter[] = bangumi.map((character) => ({
-    ...normalizeCharacter(character),
-    sources: ['bangumi'],
-    sourceIds: { ...character.sourceIds }
-  }))
+  const merged: GameCharacter[] = bangumi.map((character) => {
+    const normalized = normalizeCharacter({
+      ...character,
+      sources: ['bangumi'],
+      sourceIds: { ...character.sourceIds }
+    })
+    if (!normalized.descriptionZh && isMostlyChinese(normalized.description)) {
+      normalized.descriptionZh = normalized.description
+      normalized.descriptionZhSource = 'bangumi'
+    }
+    return normalized
+  })
 
   for (const supplement of ymgal) {
     const normalized = normalizeCharacter({ ...supplement, sources: ['ymgal'] })
+    if (normalized.descriptionZh && !normalized.descriptionZhSource) {
+      normalized.descriptionZhSource = 'ymgal'
+    }
     const match = findBestCharacterMatch(normalized, merged)
     if (match) {
       mergeCharacter(match.character, normalized, 'ymgal')
@@ -256,6 +285,9 @@ export function mergeGameCharacters({
 
   for (const supplement of d2fan) {
     const normalized = normalizeCharacter({ ...supplement, sources: ['2dfan'] })
+    if (normalized.descriptionZh && !normalized.descriptionZhSource) {
+      normalized.descriptionZhSource = '2dfan'
+    }
     const match = findBestCharacterMatch(normalized, merged)
     if (match) {
       mergeCharacter(match.character, normalized, '2dfan')

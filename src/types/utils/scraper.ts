@@ -29,11 +29,9 @@ export interface GameCharacter {
   cv: string[]
   /** Bangumi character summary (usually Japanese). */
   description?: string
-  /** Chinese character introduction (YMGal / 2dfan / Chinese Bangumi summary). */
+  /** Chinese character introduction (Bangumi / YMGal / 2dfan, single best source). */
   descriptionZh?: string
   descriptionZhSource?: GameCharacterSource
-  /** Original Chinese introduction extracted from 2dfan. */
-  description2dfan?: string
   gender?: string
   birthday?: string
   /** Remote avatar URL from the primary available source. */
