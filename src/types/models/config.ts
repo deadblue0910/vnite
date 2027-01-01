@@ -267,7 +267,46 @@ export interface configDocs {
   }
 }
 
+export type BangumiAuthMethod = 'oauth' | 'manual' | 'env' | 'none'
+
+export interface BangumiAuthConfig {
+  clientId: string
+  clientSecret: string
+  redirectUri: string
+  accessToken: string
+  refreshToken: string
+  expiresAt: number
+  userId: number
+  username: string
+  nickname: string
+  avatarUrl: string
+  manualToken: string
+  authMethod: 'oauth' | 'manual' | ''
+  lastRefreshAt: number
+  lastError: string
+  needsReauth: boolean
+}
+
+export interface BangumiAuthStatus {
+  method: BangumiAuthMethod
+  authorized: boolean
+  username: string
+  nickname: string
+  userId: number
+  avatarUrl: string
+  expiresAt: number
+  expiringSoon: boolean
+  canRefresh: boolean
+  needsReauth: boolean
+  oauthPending: boolean
+  lastRefreshAt: number
+  lastError: string
+  hasClientCredentials: boolean
+  redirectUri: string
+}
+
 export interface configLocalDocs {
+  bangumi: BangumiAuthConfig
   report: ReportExportOptions
   userInfo: {
     name: string
@@ -561,6 +600,23 @@ export const DEFAULT_CONFIG_VALUES: Readonly<configDocs> = {
 } as const
 
 export const DEFAULT_CONFIG_LOCAL_VALUES: Readonly<configLocalDocs> = {
+  bangumi: {
+    clientId: '',
+    clientSecret: '',
+    redirectUri: 'http://127.0.0.1:47871/callback',
+    accessToken: '',
+    refreshToken: '',
+    expiresAt: 0,
+    userId: 0,
+    username: '',
+    nickname: '',
+    avatarUrl: '',
+    manualToken: '',
+    authMethod: '',
+    lastRefreshAt: 0,
+    lastError: '',
+    needsReauth: false
+  },
   report: defaultReportExportOptions,
   database: {
     defaultBackupPath: '',

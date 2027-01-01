@@ -488,6 +488,76 @@
         }
       }
     },
+    "bangumi": {
+      "title": "Bangumi Authorization",
+      "description": "Configure Bangumi OAuth automatic authorization or a manual token. OAuth stores the refresh token and refreshes it automatically before expiry; manual tokens do not refresh automatically.",
+      "oauth": {
+        "title": "OAuth Automatic Authorization",
+        "description": "Create an application at https://bgm.tv/dev/app to get an App ID and App Secret, then set the application's callback URL to exactly the local address below (default http://127.0.0.1:47871/callback, listening on 127.0.0.1 only). The token is saved and refreshed automatically after authorization.",
+        "clientId": "App ID",
+        "clientIdDescription": "Bangumi developer application App ID (Client ID)",
+        "clientIdPlaceholder": "Enter Bangumi App ID",
+        "clientSecret": "App Secret",
+        "clientSecretDescription": "Bangumi developer application App Secret (Client Secret)",
+        "clientSecretPlaceholder": "Enter Bangumi App Secret",
+        "redirectUri": "Callback URL",
+        "redirectUriDescription": "Must exactly match the callback URL registered in the Bangumi application; supports http://127.0.0.1:port/path",
+        "redirectUriPlaceholder": "http://127.0.0.1:47871/callback",
+        "start": "Authorize",
+        "starting": "Waiting for authorization...",
+        "cancel": "Cancel Authorization",
+        "refresh": "Refresh Authorization",
+        "refreshing": "Refreshing...",
+        "hint": "\"Authorize\" opens the Bangumi authorization page in your default browser."
+      },
+      "manual": {
+        "title": "Manual Token",
+        "description": "Generate a personal access token at https://next.bgm.tv/demo/access-token. A saved manual token is validated immediately and takes precedence, but it does not refresh automatically and must be replaced after expiry.",
+        "placeholder": "Enter Bangumi Access Token",
+        "save": "Save Token",
+        "saving": "Validating..."
+      },
+      "status": {
+        "title": "Current Authorization Status",
+        "refresh": "Refresh Status",
+        "current": "Method",
+        "account": "Account",
+        "envHint": "Provided by VITE_BANGUMI_API_KEY",
+        "expires": "Expires At",
+        "expired": "Expired",
+        "expiringSoon": "Expiring soon, will refresh automatically",
+        "lastRefresh": "Last Refresh",
+        "waiting": "Waiting for authorization",
+        "waitingDescription": "Complete Bangumi authorization in your browser",
+        "reauthRequired": "Refresh token is invalid, please authorize again",
+        "error": "Last Error",
+        "clear": "Clear Saved Authorization",
+        "clearing": "Clearing...",
+        "methods": {
+          "oauth": "OAuth Automatic Authorization",
+          "manual": "Manual Token",
+          "env": "Environment Variable Token",
+          "none": "Not Authorized"
+        },
+        "states": {
+          "authorized": "Authorized",
+          "unauthorized": "Not authorized or expired"
+        }
+      },
+      "notifications": {
+        "oauthStarted": "Browser opened, please complete Bangumi authorization",
+        "oauthSuccess": "Bangumi authorization succeeded",
+        "oauthFailed": "Bangumi authorization failed: {{message}}",
+        "oauthCancelled": "Bangumi authorization cancelled",
+        "refreshSuccess": "Bangumi authorization refreshed",
+        "refreshFailed": "Failed to refresh Bangumi authorization: {{message}}",
+        "manualRequired": "Please enter a Bangumi Access Token",
+        "manualSaved": "Manual token saved and validated",
+        "manualFailed": "Failed to save manual token: {{message}}",
+        "cleared": "Saved Bangumi authorization cleared",
+        "clearFailed": "Failed to clear Bangumi authorization: {{message}}"
+      }
+    },
     "vndb": {
       "title": "VNDB Settings",
       "tagSpoilerLevel": "Tag Spoiler Level",

@@ -4,6 +4,7 @@ import i18next from 'i18next'
 import { isHttpError } from '../../errors'
 import { createScraperFetch, readScraperJson } from '../../request'
 import { getGameBackgroundsFromVNDB } from '../vndb/api'
+import { bangumiAuthManager } from './auth'
 import { BangumiSearchResult, BangumiSubject } from './types'
 
 const fetch = createScraperFetch()
@@ -94,24 +95,35 @@ function processBangumiStaffData(
 
 async function fetchBangumi<T>(
   endpoint: string,
-  params: Record<string, string | number> = {}
+  params: Record<string, string | number> = {},
+  allowRefreshRetry = true
 ): Promise<T> {
   const url = new URL(`https://api.bgm.tv/${endpoint}`)
   Object.entries(params).forEach(([key, value]) => {
     url.searchParams.append(key, String(value))
   })
 
-  const apiKey = import.meta.env.VITE_BANGUMI_API_KEY || ''
+  const accessToken = await bangumiAuthManager.getAccessToken()
 
-  const response = await fetch(url.toString(), {
-    headers: {
-      Accept: 'application/json',
-      'User-Agent': 'ximu3/vnite/4.0.0-alpha.0 (https://github.com/ximu3/vnite)',
-      ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {})
+  try {
+    const response = await fetch(url.toString(), {
+      headers: {
+        Accept: 'application/json',
+        'User-Agent': 'ximu3/vnite/4.0.0-alpha.0 (https://github.com/ximu3/vnite)',
+        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {})
+      }
+    })
+
+    return await readScraperJson<T>(response)
+  } catch (error) {
+    if (allowRefreshRetry && isHttpError(error, 401)) {
+      const refreshed = await bangumiAuthManager.handleUnauthorized()
+      if (refreshed) {
+        return await fetchBangumi(endpoint, params, false)
+      }
     }
-  })
-
-  return readScraperJson<T>(response)
+    throw error
+  }
 }
 
 export async function searchBangumiGames(gameName: string): Promise<GameList> {

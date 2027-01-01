@@ -10,7 +10,14 @@ import { BatchUpdateGameMetadataProgress, OverallScanProgress } from '@appTypes/
 import { ProgressInfo, UpdateCheckResult } from 'electron-updater'
 import type { GameMediaType, LauncherPresetApplyResult } from './models'
 import type { MonitorStatus } from './monitor'
-import { BatchGameInfo, configDocs, configLocalDocs, gameDoc, GameTimerStatus } from './models'
+import {
+  BangumiAuthStatus,
+  BatchGameInfo,
+  configDocs,
+  configLocalDocs,
+  gameDoc,
+  GameTimerStatus
+} from './models'
 import { GameDatabaseStorageDetail, LocalDatabaseStorageReport } from './models/databaseInspector'
 import {
   PluginConfiguration,
@@ -309,6 +316,21 @@ type MainIpcEvents =
         gameId?: string
       }) => string[]
 
+      'bangumi:get-auth-status': () => BangumiAuthStatus
+      'bangumi:start-oauth': () => { success: boolean; error?: string }
+      'bangumi:cancel-oauth': () => BangumiAuthStatus
+      'bangumi:refresh-oauth': () => {
+        success: boolean
+        error?: string
+        status: BangumiAuthStatus
+      }
+      'bangumi:save-manual-token': (token: string) => {
+        success: boolean
+        error?: string
+        status: BangumiAuthStatus
+      }
+      'bangumi:clear-auth': () => BangumiAuthStatus
+
       // Theme events
       'theme:set-mode': (mode: 'system' | 'dark' | 'light') => void
       'theme:save': (cssContent: string) => void
@@ -414,6 +436,9 @@ type RendererIpcEvents = {
   'account:auth-success': []
   'account:auth-failed': [error: string]
   'account:update-user-info-error': []
+
+  'bangumi:auth-status-changed': [status: BangumiAuthStatus]
+  'bangumi:oauth-result': [result: { success: boolean; error?: string }]
 
   'window:maximized': []
   'window:unmaximized': []

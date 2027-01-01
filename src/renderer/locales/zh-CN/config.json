@@ -488,6 +488,76 @@
         }
       }
     },
+    "bangumi": {
+      "title": "Bangumi 授权",
+      "description": "配置 Bangumi OAuth 自动授权或手动 Token。OAuth 会保存 Refresh Token 并在到期前自动刷新；手动 Token 不会自动续期。",
+      "oauth": {
+        "title": "OAuth 自动授权",
+        "description": "在 https://bgm.tv/dev/app 创建应用并获取 App ID 与 App Secret；将应用的“回调地址”设置为与下方完全一致的本机地址（默认 http://127.0.0.1:47871/callback，仅监听 127.0.0.1）。授权完成后会自动保存并续期 Token。",
+        "clientId": "App ID",
+        "clientIdDescription": "Bangumi 开发者应用 App ID（Client ID）",
+        "clientIdPlaceholder": "输入 Bangumi App ID",
+        "clientSecret": "App Secret",
+        "clientSecretDescription": "Bangumi 开发者应用 App Secret（Client Secret）",
+        "clientSecretPlaceholder": "输入 Bangumi App Secret",
+        "redirectUri": "回调地址",
+        "redirectUriDescription": "必须与 Bangumi 应用后台填写的回调地址完全一致，支持 http://127.0.0.1:端口/路径",
+        "redirectUriPlaceholder": "http://127.0.0.1:47871/callback",
+        "start": "获取授权",
+        "starting": "等待授权...",
+        "cancel": "取消授权",
+        "refresh": "刷新授权",
+        "refreshing": "刷新中...",
+        "hint": "点击“获取授权”会在默认浏览器打开 Bangumi 授权页。"
+      },
+      "manual": {
+        "title": "手动 Token",
+        "description": "前往 https://next.bgm.tv/demo/access-token 生成个人 Access Token。手动 Token 保存后会立即验证并优先使用，但不会自动续期，过期后需要重新填写。",
+        "placeholder": "输入 Bangumi Access Token",
+        "save": "保存 Token",
+        "saving": "验证中..."
+      },
+      "status": {
+        "title": "当前授权状态",
+        "refresh": "刷新状态",
+        "current": "当前方式",
+        "account": "授权账号",
+        "envHint": "由 VITE_BANGUMI_API_KEY 提供",
+        "expires": "有效期至",
+        "expired": "已过期",
+        "expiringSoon": "即将过期，将自动刷新",
+        "lastRefresh": "上次刷新",
+        "waiting": "等待授权",
+        "waitingDescription": "请在浏览器中完成 Bangumi 授权",
+        "reauthRequired": "Refresh Token 已失效，请重新获取授权",
+        "error": "最近错误",
+        "clear": "清除已保存授权",
+        "clearing": "清除中...",
+        "methods": {
+          "oauth": "OAuth 自动授权",
+          "manual": "手动 Token",
+          "env": "环境变量 Token",
+          "none": "未授权"
+        },
+        "states": {
+          "authorized": "已授权",
+          "unauthorized": "未授权或已失效"
+        }
+      },
+      "notifications": {
+        "oauthStarted": "已打开浏览器，请完成 Bangumi 授权",
+        "oauthSuccess": "Bangumi 授权成功",
+        "oauthFailed": "Bangumi 授权失败：{{message}}",
+        "oauthCancelled": "已取消 Bangumi 授权",
+        "refreshSuccess": "Bangumi 授权已刷新",
+        "refreshFailed": "刷新 Bangumi 授权失败：{{message}}",
+        "manualRequired": "请输入 Bangumi Access Token",
+        "manualSaved": "手动 Token 已保存并验证",
+        "manualFailed": "保存手动 Token 失败：{{message}}",
+        "cleared": "已清除保存的 Bangumi 授权",
+        "clearFailed": "清除 Bangumi 授权失败：{{message}}"
+      }
+    },
     "vndb": {
       "title": "VNDB 设置",
       "tagSpoilerLevel": "标签剧透级别",

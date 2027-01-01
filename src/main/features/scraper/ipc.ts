@@ -1,6 +1,7 @@
 import { GameMediaScraperField, ScraperIdentifier } from '@appTypes/utils'
 import { GameDBManager } from '~/core/database'
 import { ipcManager } from '~/core/ipc'
+import { bangumiAuthManager } from './providers/bangumi/auth'
 import { scraperManager } from './services'
 import { cacheDescriptionImages } from './services/descriptionImageCache'
 import { getConfiguredFieldImages, getFieldDataSourceConfig } from './services/fieldDataSources'
@@ -170,4 +171,48 @@ export function setupScraperIPC(): void {
       })
     }
   )
+
+  ipcManager.handle('bangumi:get-auth-status', async () => {
+    return await bangumiAuthManager.getStatus()
+  })
+
+  ipcManager.handle('bangumi:start-oauth', async () => {
+    return await bangumiAuthManager.startOAuth()
+  })
+
+  ipcManager.handle('bangumi:cancel-oauth', async () => {
+    bangumiAuthManager.cancelOAuth()
+    return await bangumiAuthManager.getStatus()
+  })
+
+  ipcManager.handle('bangumi:refresh-oauth', async () => {
+    const result = await bangumiAuthManager.refreshAccessToken(true)
+    const status = await bangumiAuthManager.getStatus()
+    return {
+      success: result.success,
+      error: result.error,
+      status
+    }
+  })
+
+  ipcManager.handle('bangumi:save-manual-token', async (_, token: string) => {
+    try {
+      const status = await bangumiAuthManager.saveManualToken(token)
+      return { success: true, status }
+    } catch (error) {
+      const status = await bangumiAuthManager.getStatus()
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : String(error),
+        status
+      }
+    }
+  })
+
+  ipcManager.handle('bangumi:clear-auth', async () => {
+    return await bangumiAuthManager.clearAuth()
+  })
+
+  // Keep OAuth access tokens fresh in the background (refreshes within 3 days of expiry).
+  bangumiAuthManager.startAutoRefresh()
 }

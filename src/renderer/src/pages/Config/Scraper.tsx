@@ -17,6 +17,7 @@ import {
 } from '~/components/ui/select'
 import { useConfigState } from '~/hooks'
 import { cn } from '~/utils'
+import { BangumiAuth } from './BangumiAuth'
 
 const DEFAULT_FIELD_SOURCE = '__default__'
 
@@ -238,6 +239,9 @@ export function Scraper(): React.JSX.Element {
               ))}
             </div>
           </div>
+
+          {/* Bangumi authorization settings */}
+          <BangumiAuth />
 
           {/* VNDB Settings */}
           <div className={cn('space-y-4')}>
