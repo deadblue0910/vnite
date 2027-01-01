@@ -3,12 +3,18 @@ import DOMPurify from 'dompurify'
 import parse, { Element, type HTMLReactParserOptions, Text } from 'html-react-parser'
 import { Fragment, useMemo } from 'react'
 import { cn, HTMLParserOptions } from '~/utils'
+import { normalizeDescriptionHtml } from './descriptionHtml'
 
 const DESCRIPTION_HTML_ALLOWED_URI_REGEXP = /^(?:(?:https?|attachment|file):|[a-z]:[/\\])/i
 
 function renderTextWithLineBreaks(text: string): React.JSX.Element {
-  const parts = text.split(/\r\n|\r|\n/)
+  let normalized = text.replace(/\r\n?/g, '\n')
+  const trailingNewline = /\n$/.test(normalized)
+  normalized = normalized.replace(/^\n+/, '').replace(/\n+$/, '')
+  normalized = normalized.replace(/\n{3,}/g, '\n\n')
+  if (!normalized) return <></>
 
+  const parts = normalized.split(/\n/)
   return (
     <>
       {parts.map((part, index) => (
@@ -17,6 +23,7 @@ function renderTextWithLineBreaks(text: string): React.JSX.Element {
           {part}
         </Fragment>
       ))}
+      {trailingNewline ? ' ' : null}
     </>
   )
 }
@@ -54,10 +61,11 @@ export function DescriptionHtmlContent({
   const sanitizedHtml = useMemo(() => {
     if (!value.trim()) return ''
 
-    return DOMPurify.sanitize(value, {
+    const cleanHtml = DOMPurify.sanitize(value, {
       USE_PROFILES: { html: true },
       ALLOWED_URI_REGEXP: DESCRIPTION_HTML_ALLOWED_URI_REGEXP
     })
+    return normalizeDescriptionHtml(cleanHtml)
   }, [value])
   const contentHash = useMemo(() => md5(sanitizedHtml).toString(), [sanitizedHtml])
 
@@ -68,7 +76,12 @@ export function DescriptionHtmlContent({
   return (
     <div
       key={contentHash}
-      className={cn(className, onImageClick && '[&_img]:cursor-zoom-in')}
+      className={cn(
+        className,
+        'description-html-content',
+        onImageClick && '[&_img]:cursor-zoom-in',
+        '[&_img]:mx-auto [&_img]:my-3 [&_img]:block [&_img]:h-auto [&_img]:max-h-[360px] [&_img]:w-auto [&_img]:max-w-full [&_img]:rounded-md [&_img]:border [&_img]:border-border/60 [&_img]:object-contain [&_img]:shadow-sm'
+      )}
       onClick={(event) => {
         if (!onImageClick) return
         const target = event.target

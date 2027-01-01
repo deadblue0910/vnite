@@ -14,6 +14,11 @@ const SECTION_END_REGEX =
 const ROLE_LABEL_REGEX =
   /^(?:主人公|男主角|女主角|男主|女主|主要角色|主角|配角|反派|其他角色|其他|老师|老师役|母亲|父亲|青梅竹马|青梅竹馬|青梅竹马角色|亲戚|家人)$/
 
+const DESCRIPTION_BLANK_CHAR_REGEX = /[\s\u00a0\u200b-\u200d\ufeff]+/g
+const DESCRIPTION_MEDIA_SELECTOR = 'img,video,iframe,canvas,svg,hr,table'
+const DESCRIPTION_EMPTY_BLOCK_SELECTOR =
+  'p, div, section, article, blockquote, h1, h2, h3, h4, h5, h6'
+
 export interface D2fanCharacterData {
   name: string
   reading?: string
@@ -659,6 +664,172 @@ function processContentBlock(html: string, pageUri: URL, state: CharacterExtract
   return keptNodes.join('\n')
 }
 
+function isDescriptionTextBlank(value: string | undefined | null): boolean {
+  return (value || '').replace(DESCRIPTION_BLANK_CHAR_REGEX, '').length === 0
+}
+
+function isDescriptionNodeEmpty($node: cheerio.Cheerio<any>): boolean {
+  if ($node.is(DESCRIPTION_MEDIA_SELECTOR)) return false
+  if ($node.find(DESCRIPTION_MEDIA_SELECTOR).length > 0) return false
+  return isDescriptionTextBlank($node.text())
+}
+
+function isMeaningfulDescriptionNode($: cheerio.CheerioAPI, node: any): boolean {
+  const $node = $(node)
+  if ($node.is('br')) return false
+  if (node.type === 'text') return !isDescriptionTextBlank(node.data)
+  return !isDescriptionNodeEmpty($node)
+}
+
+function isTrimmableDescriptionNode($: cheerio.CheerioAPI, node: any): boolean {
+  if (node.type === 'text' && isDescriptionTextBlank(node.data)) return true
+  if (node.type === 'tag' && isDescriptionNodeEmpty($(node))) return true
+  return $(node).is('br')
+}
+
+function normalizeCheerioParagraph($: cheerio.CheerioAPI, $p: cheerio.Cheerio<any>): void {
+  const segments: any[][] = []
+  let current: any[] = []
+  let pendingBrs: any[] = []
+
+  const commit = (): void => {
+    while (current.length > 0 && isTrimmableDescriptionNode($, current[0])) current.shift()
+    while (current.length > 0 && isTrimmableDescriptionNode($, current[current.length - 1])) {
+      current.pop()
+    }
+    if (current.some((node) => isMeaningfulDescriptionNode($, node))) {
+      segments.push(current)
+    }
+    current = []
+  }
+
+  for (const node of $p.contents().toArray()) {
+    const $node = $(node)
+    if ($node.is('br')) {
+      if (pendingBrs.length === 0 && current.length > 0) {
+        const last = current[current.length - 1]
+        if (last.type === 'text' && typeof last.data === 'string') {
+          last.data = last.data.replace(/[\r\n]+$/, '')
+        }
+      }
+      pendingBrs.push(node)
+      continue
+    }
+
+    if (node.type === 'text' && isDescriptionTextBlank(node.data)) {
+      if (pendingBrs.length > 0) continue
+      current.push(node)
+      continue
+    }
+
+    if (pendingBrs.length > 0 && node.type === 'text' && typeof node.data === 'string') {
+      node.data = node.data.replace(/^[\r\n]+/, '')
+      if (isDescriptionTextBlank(node.data)) continue
+    }
+
+    if (pendingBrs.length >= 2) {
+      commit()
+    } else if (pendingBrs.length === 1) {
+      if (current.some((item) => isMeaningfulDescriptionNode($, item))) {
+        current.push(pendingBrs[0])
+      }
+    }
+    pendingBrs = []
+    current.push(node)
+  }
+
+  commit()
+
+  if (segments.length === 0) {
+    $p.remove()
+    return
+  }
+
+  const attrs = $p.attr() || {}
+  for (const segment of segments) {
+    const $newParagraph = $('<p></p>')
+    for (const [name, value] of Object.entries(attrs)) {
+      if (value !== undefined) $newParagraph.attr(name, value)
+    }
+    for (const node of segment) $newParagraph.append(node)
+    $p.before($newParagraph)
+  }
+  $p.remove()
+}
+
+function collapseCheerioBrRuns($: cheerio.CheerioAPI, $parent: cheerio.Cheerio<any>): void {
+  let run = 0
+  for (const node of $parent.contents().toArray()) {
+    const $node = $(node)
+    if ($node.is('br')) {
+      run += 1
+      if (run > 2) $node.remove()
+    } else if (node.type === 'text' && isDescriptionTextBlank(node.data)) {
+      // Whitespace between line breaks does not interrupt a run.
+    } else {
+      run = 0
+    }
+  }
+}
+
+function trimDescriptionRootBoundary($: cheerio.CheerioAPI, $root: cheerio.Cheerio<any>): void {
+  const shouldTrim = (node: any): boolean => {
+    if ($(node).is('br')) return true
+    return node.type === 'text' && isDescriptionTextBlank(node.data)
+  }
+
+  while ($root.contents().length > 0) {
+    const first = $root.contents().first()
+    if (!first.length || !shouldTrim(first[0])) break
+    first.remove()
+  }
+  while ($root.contents().length > 0) {
+    const last = $root.contents().last()
+    if (!last.length || !shouldTrim(last[0])) break
+    last.remove()
+  }
+}
+
+/**
+ * 2DFan descriptions are sometimes pasted with long runs of empty paragraphs or
+ * dozens of <br> tags. Remove the excess whitespace, split runs into proper
+ * paragraphs so section separation is kept visible, and drop empty blocks.
+ */
+export function normalizeDescriptionHtml(html: string): string {
+  if (!html.trim()) return ''
+
+  const $ = cheerio.load(`<div id="d2fan-description-normalized-root">${html}</div>`)
+  const $root = $('#d2fan-description-normalized-root')
+
+  for (const element of $root.find('p').toArray()) {
+    const $paragraph = $(element)
+    if ($paragraph.parent().length === 0) continue
+    normalizeCheerioParagraph($, $paragraph)
+  }
+
+  const emptyBlocks = $root.find(DESCRIPTION_EMPTY_BLOCK_SELECTOR).toArray().reverse()
+  for (const element of emptyBlocks) {
+    const $element = $(element)
+    if ($element.parent().length === 0) continue
+    if (isDescriptionNodeEmpty($element)) $element.remove()
+  }
+
+  for (const $parent of [
+    $root,
+    ...$root
+      .find('*')
+      .toArray()
+      .map((element) => $(element))
+  ]) {
+    collapseCheerioBrRuns($, $parent)
+  }
+  trimDescriptionRootBoundary($, $root)
+
+  return ($root.html() || '')
+    .replace(/(<br\s*\/?>)\s*\r?\n\s*/gi, '$1')
+    .replace(/\s*\r?\n\s*(<br\s*\/?>)/gi, '$1')
+}
+
 /**
  * Processes 2dfan description pages in order, removes character introduction sections
  * and trailing CG gallery sections from the game description, and returns the extracted data.
@@ -682,7 +853,7 @@ export function extractCharactersAndStripDescription(
   finalizeCurrent(state)
 
   return {
-    descriptionHtml: kept.join('\n'),
+    descriptionHtml: normalizeDescriptionHtml(kept.join('\n')),
     characters: state.characters,
     galleryImages: state.galleryImages
   }

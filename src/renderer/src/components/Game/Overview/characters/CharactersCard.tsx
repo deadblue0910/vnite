@@ -35,7 +35,7 @@ function CharacterAvatar({
       <img
         src={attachmentUrl}
         alt={character.name}
-        className={cn('h-full w-full object-cover', className)}
+        className={cn('h-full w-full object-cover object-top', className)}
         loading="lazy"
         onError={() => setLocalFailed(true)}
       />
@@ -46,7 +46,7 @@ function CharacterAvatar({
       <img
         src={remoteUrl}
         alt={character.name}
-        className={cn('h-full w-full object-cover', className)}
+        className={cn('h-full w-full object-cover object-top', className)}
         loading="lazy"
         referrerPolicy="no-referrer"
         onError={() => setRemoteFailed(true)}
@@ -168,7 +168,7 @@ function CharacterDialog({
         </DialogHeader>
 
         <div className={cn('flex gap-4')}>
-          <div className={cn('h-24 w-24 shrink-0 overflow-hidden rounded-md border bg-muted')}>
+          <div className={cn('h-24 w-24 shrink-0 overflow-hidden rounded-md border bg-muted/40')}>
             <CharacterAvatar gameId={gameId} character={character} />
           </div>
           <div className={cn('min-w-0 flex-1 space-y-2 text-sm')}>
@@ -236,7 +236,7 @@ function CharacterDialog({
                 type="button"
                 onClick={() => setPreviewImageIndex(null)}
                 className={cn(
-                  'block max-h-[420px] w-full overflow-hidden rounded-md border bg-muted/30 p-2'
+                  'mx-auto flex h-[300px] w-full max-w-[420px] items-center justify-center overflow-hidden rounded-md border bg-muted/20 p-2 sm:h-[360px]'
                 )}
                 title={t('detail.overview.characters.illustrations')}
               >
@@ -244,7 +244,7 @@ function CharacterDialog({
                   gameId={gameId}
                   image={previewImage}
                   alt={displayName}
-                  className="max-h-[400px] object-contain"
+                  className="h-full w-full object-contain"
                 />
               </button>
             )}
@@ -257,7 +257,7 @@ function CharacterDialog({
                     setPreviewImageIndex((current) => (current === index ? null : index))
                   }
                   className={cn(
-                    'aspect-[3/4] overflow-hidden rounded-md border bg-muted/30 p-1 transition-colors hover:border-primary',
+                    'aspect-[3/4] overflow-hidden rounded-md border bg-muted/20 p-1.5 transition-colors hover:border-primary',
                     previewImageIndex === index && 'border-primary ring-1 ring-primary'
                   )}
                   title={displayName}
@@ -266,7 +266,7 @@ function CharacterDialog({
                     gameId={gameId}
                     image={image}
                     alt={`${displayName} ${index + 1}`}
-                    className="object-contain"
+                    className="h-full w-full object-contain"
                   />
                 </button>
               ))}
@@ -426,7 +426,7 @@ export function CharactersCard({
                   >
                     <div
                       className={cn(
-                        'h-16 w-16 shrink-0 overflow-hidden rounded-md border bg-muted'
+                        'h-16 w-16 shrink-0 overflow-hidden rounded-md border bg-muted/40'
                       )}
                     >
                       <CharacterAvatar gameId={gameId} character={character} />
