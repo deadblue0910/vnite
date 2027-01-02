@@ -1,5 +1,6 @@
 import { protocol, app } from 'electron'
 import { baseDBManager } from '~/core/database'
+import { handleD2fanImageRequest } from '~/features/scraper/providers/d2fan/imageProxy'
 import { fileTypeFromBuffer } from 'file-type'
 import path from 'path'
 
@@ -43,6 +44,10 @@ export function setupProtocols(): void {
       console.error('Protocol error:', error)
       return new Response('Error loading file', { status: 404 })
     }
+  })
+
+  protocol.handle('d2fan-image', async (request: Request) => {
+    return await handleD2fanImageRequest(request)
   })
 
   if (process.defaultApp) {

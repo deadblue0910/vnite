@@ -48,12 +48,16 @@ function DialogOverlay({
 
 function DialogContent({
   className,
+  contentClassName,
+  plainBackdrop = false,
   children,
   showCloseButton = true,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean
   onClose?: () => void
+  contentClassName?: string
+  plainBackdrop?: boolean
 }): React.JSX.Element {
   return (
     <DialogPortal data-slot="dialog-portal">
@@ -68,14 +72,22 @@ function DialogContent({
         }}
         data-slot="dialog-content"
         className={cn(
-          'data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 fixed top-[50%] left-[50%] z-50 translate-x-[-50%] translate-y-[-50%] rounded-lg p-6 shadow-lg duration-200'
+          'data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 fixed top-[50%] left-[50%] z-50 translate-x-[-50%] translate-y-[-50%] rounded-lg p-6 shadow-lg duration-200',
+          contentClassName
         )}
         {...props}
       >
         {/* Split backdrop and content to ensure font clarity */}
         {/* But it will introduce a slight delay, wait for fix */}
         {/* Add backdrop blur effect */}
-        <div className="transform translate-z-0 absolute inset-0 dark:bg-background/[calc(var(--glass-opacity)*2)] dark:backdrop-filter dark:backdrop-blur-[var(--glass-blur)] bg-background rounded-lg -z-10"></div>
+        <div
+          className={cn(
+            'transform translate-z-0 absolute inset-0 rounded-lg -z-10',
+            plainBackdrop
+              ? 'bg-background'
+              : 'dark:bg-background/[calc(var(--glass-opacity)*2)] dark:backdrop-filter dark:backdrop-blur-[var(--glass-blur)] bg-background'
+          )}
+        ></div>
 
         {/* Ensure content is clear */}
         <div className={cn('relative z-10 grid gap-4 w-auto', className)}>{children}</div>

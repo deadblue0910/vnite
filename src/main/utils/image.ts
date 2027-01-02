@@ -3,32 +3,19 @@ import avifDecoderWasmPath from '@jsquash/avif/codec/dec/avif_dec.wasm?asset'
 import decodeAvif, { init as initAvifDecoder } from '@jsquash/avif/decode.js'
 import { Mutex } from 'async-mutex'
 import { spawn } from 'child_process'
-import { clipboard, net } from 'electron'
+import { clipboard } from 'electron'
 import { fileTypeFromBuffer } from 'file-type'
 import fse from 'fs-extra'
 import path from 'path'
 import sharp from 'sharp'
 import ico from 'sharp-ico'
 import { getAppTempPath } from '~/features/system'
+import {
+  fetchRemoteResource,
+  getRemoteImageHeaders,
+  resolveRemoteImageTargetUrl
+} from './remoteImage'
 const upscalerProcessMutex = new Mutex()
-
-function getRemoteImageHeaders(url: string): Record<string, string> {
-  const headers: Record<string, string> = {
-    'User-Agent':
-      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
-    Accept: 'image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8'
-  }
-  try {
-    const hostname = new URL(url).hostname.toLowerCase()
-    if (hostname === 'img.achost.top' || hostname.endsWith('.achost.top')) {
-      headers.Referer = 'https://2dfan.com/'
-      headers['Accept-Language'] = 'zh-CN,zh;q=0.9,en;q=0.8'
-    }
-  } catch {
-    // ignore invalid URLs
-  }
-  return headers
-}
 
 export async function convertToWebP(
   input: Buffer | string,
@@ -37,10 +24,11 @@ export async function convertToWebP(
   try {
     sharp.cache(false)
 
-    // Handles cases where the input is a URL
+    // Handles remote URLs, including the local 2DFan image proxy protocol
     let imageBuffer: Buffer
-    if (typeof input === 'string' && input.startsWith('http')) {
-      const response = await net.fetch(input, { headers: getRemoteImageHeaders(input) })
+    const remoteUrl = typeof input === 'string' ? resolveRemoteImageTargetUrl(input) : null
+    if (remoteUrl) {
+      const response = await fetchRemoteResource(remoteUrl, getRemoteImageHeaders(remoteUrl))
       if (!response.ok) {
         throw new Error(`Failed to fetch image: ${response.statusText}`)
       }
@@ -134,10 +122,11 @@ export async function convertToPng(input: Buffer | string): Promise<Buffer> {
   try {
     sharp.cache(false)
 
-    // Handles cases where the input is a URL
+    // Handles remote URLs, including the local 2DFan image proxy protocol
     let imageBuffer: Buffer
-    if (typeof input === 'string' && input.startsWith('http')) {
-      const response = await net.fetch(input, { headers: getRemoteImageHeaders(input) })
+    const remoteUrl = typeof input === 'string' ? resolveRemoteImageTargetUrl(input) : null
+    if (remoteUrl) {
+      const response = await fetchRemoteResource(remoteUrl, getRemoteImageHeaders(remoteUrl))
       if (!response.ok) {
         throw new Error(`Failed to fetch image: ${response.statusText}`)
       }
@@ -217,13 +206,13 @@ export async function cropImage({
 
 export async function downloadTempImage(url: string): Promise<string> {
   try {
+    const targetUrl = resolveRemoteImageTargetUrl(url) || url
+    const headers = getRemoteImageHeaders(targetUrl)
     // Download file, add common browser headers
-    const response = await net.fetch(url, {
-      headers: {
-        ...getRemoteImageHeaders(url),
-        'Accept-Language': 'en-US,en;q=0.9',
-        Referer: getRemoteImageHeaders(url).Referer || new URL(url).origin
-      }
+    const response = await fetchRemoteResource(targetUrl, {
+      ...headers,
+      'Accept-Language': 'en-US,en;q=0.9',
+      Referer: headers.Referer || new URL(targetUrl).origin
     })
 
     if (!response.ok) {
@@ -275,8 +264,9 @@ export async function upscaleImage(
   try {
     // Prepare input: convert to local PNG file
     let imageBuffer: Buffer
-    if (typeof input === 'string' && input.startsWith('http')) {
-      const response = await net.fetch(input, { headers: getRemoteImageHeaders(input) })
+    const remoteUrl = typeof input === 'string' ? resolveRemoteImageTargetUrl(input) : null
+    if (remoteUrl) {
+      const response = await fetchRemoteResource(remoteUrl, getRemoteImageHeaders(remoteUrl))
       if (!response.ok) {
         throw new Error(`Failed to fetch image: ${response.statusText}`)
       }

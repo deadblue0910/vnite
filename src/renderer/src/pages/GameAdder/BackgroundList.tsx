@@ -7,6 +7,7 @@ import { ipcManager } from '~/app/ipc'
 import { Button } from '~/components/ui/button'
 import { UpscaleConfigControl } from '~/components/utils/UpscaleConfigControl'
 import { cn } from '~/utils'
+import { toDisplayImageUrl } from '~/utils/imageUrl'
 import { gameAdderFlow } from './flow'
 import { useGameAdderStore } from './store'
 
@@ -107,7 +108,7 @@ export function BackgroundList(): React.JSX.Element {
                     : 'hover:bg-accent hover:text-accent-foreground'
                 )}
               >
-                <img src={image} alt={image} className="h-auto w-full" />
+                <img src={toDisplayImageUrl(image)} alt={image} className="h-auto w-full" />
               </div>
             ))}
           </div>

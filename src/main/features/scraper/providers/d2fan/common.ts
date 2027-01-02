@@ -1,6 +1,7 @@
 import type { D2fanConfig } from '@appTypes/models'
 import type { GameCharacter, GameList, GameMetadata, ScraperIdentifier } from '@appTypes/utils'
 import { ConfigDBManager } from '~/core/database'
+import { rewriteD2fanHtmlImages, toD2fanProxiedImageUrl } from '~/utils/remoteImage'
 import { isHttpError, logScraperError } from '../../errors'
 import { normalizeCharacterDescription } from '../../services/characterUtils'
 import { createScraperFetch } from '../../request'
@@ -277,7 +278,7 @@ export async function getD2fanSubjectBundle(subjectId: string): Promise<D2fanSub
   const subjectUrl = resolveUrl(subjectPath, `${config.baseUrl}/`)
   const bundle: D2fanSubjectBundle = {
     subject,
-    descriptionHtml: descriptionResult.descriptionHtml,
+    descriptionHtml: rewriteD2fanHtmlImages(descriptionResult.descriptionHtml, config.baseUrl),
     characters,
     galleryImages,
     subjectUrl
@@ -363,6 +364,7 @@ export async function getD2fanCharacters(identifier: ScraperIdentifier): Promise
     if (isHttpError(error, 404)) return []
     throw error
   }
+  const config = await getD2fanConfig()
 
   return bundle.characters.map((character, index) => {
     const description = normalizeCharacterDescription(character.description)
@@ -376,8 +378,12 @@ export async function getD2fanCharacters(identifier: ScraperIdentifier): Promise
       description: undefined,
       descriptionZh: description,
       descriptionZhSource: description ? '2dfan' : undefined,
-      avatarUrl: character.avatarUrl,
-      images: character.images?.map((url) => ({ url })),
+      avatarUrl: character.avatarUrl
+        ? toD2fanProxiedImageUrl(character.avatarUrl, config.baseUrl)
+        : undefined,
+      images: character.images?.map((url) => ({
+        url: toD2fanProxiedImageUrl(url, config.baseUrl)
+      })),
       sources: ['2dfan'],
       sourceIds: { d2fan: `${subjectId}:${index}` },
       order: index
@@ -403,7 +409,10 @@ export async function getD2fanCovers(identifier: ScraperIdentifier): Promise<str
   if (!subjectId) return []
   try {
     const bundle = await getD2fanSubjectBundle(subjectId)
-    return bundle.subject.coverUrl ? [bundle.subject.coverUrl] : []
+    const config = await getD2fanConfig()
+    return bundle.subject.coverUrl
+      ? [toD2fanProxiedImageUrl(bundle.subject.coverUrl, config.baseUrl)]
+      : []
   } catch (error) {
     if (isHttpError(error, 404)) return []
     throw error
@@ -415,8 +424,13 @@ export async function getD2fanBackgrounds(identifier: ScraperIdentifier): Promis
   if (!subjectId) return []
   try {
     const bundle = await getD2fanSubjectBundle(subjectId)
-    const candidates = [...bundle.galleryImages]
-    if (bundle.subject.coverUrl) candidates.push(bundle.subject.coverUrl)
+    const config = await getD2fanConfig()
+    const candidates = bundle.galleryImages.map((url) =>
+      toD2fanProxiedImageUrl(url, config.baseUrl)
+    )
+    if (bundle.subject.coverUrl) {
+      candidates.push(toD2fanProxiedImageUrl(bundle.subject.coverUrl, config.baseUrl))
+    }
     return Array.from(new Set(candidates))
   } catch (error) {
     if (isHttpError(error, 404)) return []

@@ -19,6 +19,7 @@ import { toast } from 'sonner'
 import { ipcManager } from '~/app/ipc'
 import { useConfigState } from '~/hooks'
 import { cn } from '~/utils'
+import { toDisplayImageUrl } from '~/utils/imageUrl'
 
 type DataSourceMap = Record<GameMediaType, string>
 type SearchMode = ScraperIdentifier['type']
@@ -277,7 +278,7 @@ export function SearchMediaDialog({
                           : 'hover:bg-accent hover:text-accent-foreground'
                       )}
                     >
-                      <img src={image} alt={image} className="w-full h-auto" />
+                      <img src={toDisplayImageUrl(image)} alt={image} className="w-full h-auto" />
                     </div>
                   ))
                 ) : (

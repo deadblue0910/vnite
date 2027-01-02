@@ -16,6 +16,7 @@ import { ipcManager } from '~/app/ipc'
 import { DescriptionHtmlContent } from '~/components/Game/Overview/description/DescriptionHtmlContent'
 import { UpscaleConfigControl } from '~/components/utils/UpscaleConfigControl'
 import { cn } from '~/utils'
+import { toDisplayImageUrl } from '~/utils/imageUrl'
 
 type ComparisonFieldKey =
   | 'name'
@@ -140,7 +141,7 @@ function ComparisonValue({
         />
       )
     }
-    const url = snapshot.images[fieldKey]
+    const url = toDisplayImageUrl(snapshot.images[fieldKey])
     if (!url) return empty
     return (
       <img
@@ -443,7 +444,11 @@ export function SingleGameMetadataUpdater({
     >
       <DialogContent
         showCloseButton={!applying}
-        className={cn('flex h-[86vh] w-[min(1180px,92vw)] max-w-none flex-col gap-3')}
+        plainBackdrop
+        contentClassName={cn(
+          'top-0 left-0 m-auto h-[86vh] w-[min(1180px,92vw)] translate-x-0 translate-y-0 p-6'
+        )}
+        className={cn('flex h-full min-h-0 w-full flex-col gap-3')}
       >
         <DialogHeader>
           <DialogTitle>{t('updater.dialog.title')}</DialogTitle>

@@ -167,6 +167,15 @@ protocol.registerSchemesAsPrivileged([
       corsEnabled: true,
       bypassCSP: true
     }
+  },
+  {
+    scheme: 'd2fan-image',
+    privileges: {
+      standard: true,
+      supportFetchAPI: true,
+      corsEnabled: true,
+      bypassCSP: true
+    }
   }
 ])
 

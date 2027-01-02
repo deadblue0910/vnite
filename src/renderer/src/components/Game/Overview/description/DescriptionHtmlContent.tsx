@@ -3,9 +3,11 @@ import DOMPurify from 'dompurify'
 import parse, { Element, type HTMLReactParserOptions, Text } from 'html-react-parser'
 import { Fragment, useMemo } from 'react'
 import { cn, HTMLParserOptions } from '~/utils'
+import { rewriteDisplayImageHtml } from '~/utils/imageUrl'
 import { normalizeDescriptionHtml } from './descriptionHtml'
 
-const DESCRIPTION_HTML_ALLOWED_URI_REGEXP = /^(?:(?:https?|attachment|file):|[a-z]:[/\\])/i
+const DESCRIPTION_HTML_ALLOWED_URI_REGEXP =
+  /^(?:(?:https?|attachment|d2fan-image|file):|[a-z]:[/\\])/i
 
 function renderTextWithLineBreaks(text: string): React.JSX.Element {
   let normalized = text.replace(/\r\n?/g, '\n')
@@ -61,7 +63,7 @@ export function DescriptionHtmlContent({
   const sanitizedHtml = useMemo(() => {
     if (!value.trim()) return ''
 
-    const cleanHtml = DOMPurify.sanitize(value, {
+    const cleanHtml = DOMPurify.sanitize(rewriteDisplayImageHtml(value), {
       USE_PROFILES: { html: true },
       ALLOWED_URI_REGEXP: DESCRIPTION_HTML_ALLOWED_URI_REGEXP
     })

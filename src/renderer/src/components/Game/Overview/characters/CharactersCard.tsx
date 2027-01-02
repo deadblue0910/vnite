@@ -9,6 +9,7 @@ import { SeparatorDashed } from '@ui/separator-dashed'
 import { ipcManager } from '~/app/ipc'
 import { useGameState } from '~/hooks'
 import { cn } from '~/utils'
+import { toDisplayImageUrl } from '~/utils/imageUrl'
 import { useGameDetailStore } from '../../store'
 
 function getDisplayName(character: GameCharacter): string {
@@ -54,7 +55,7 @@ function CharacterAvatar({
   const attachmentUrl = character.avatarAttachment
     ? `attachment://game/${gameId}/${character.avatarAttachment}?t=${character.avatarUpdatedAt || 0}`
     : ''
-  const remoteUrl = character.avatarUrl || ''
+  const remoteUrl = toDisplayImageUrl(character.avatarUrl || '')
 
   if (attachmentUrl && !localFailed) {
     return (
@@ -107,7 +108,7 @@ function CharacterImage({
   const attachmentUrl = image.attachment
     ? `attachment://game/${gameId}/${image.attachment}?t=${image.updatedAt || 0}`
     : ''
-  const remoteUrl = image.url || ''
+  const remoteUrl = toDisplayImageUrl(image.url || '')
 
   if (attachmentUrl && !localFailed) {
     return (
