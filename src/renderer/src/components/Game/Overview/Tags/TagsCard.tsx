@@ -4,8 +4,8 @@ import { useTranslation } from 'react-i18next'
 import { useGameState } from '~/hooks'
 import { cn, copyWithToast } from '~/utils'
 import { FilterAdder } from '../../FilterAdder'
+import { useGameDetailStore } from '../../store'
 import { SearchTagsDialog } from './SearchTagsDialog'
-import { TagsDialog } from './TagsDialog'
 
 export function TagsCard({
   gameId,
@@ -18,7 +18,7 @@ export function TagsCard({
   const [tags, setTags] = useGameState(gameId, 'metadata.tags')
   const [originalName] = useGameState(gameId, 'metadata.originalName')
   const [isSearchDialogOpen, setIsSearchDialogOpen] = useState(false)
-  const [isEditDialogOpen, setIsEditDialogOpen] = useState(false)
+  const openInformationDialog = useGameDetailStore((state) => state.openInformationDialog)
 
   const handleSelectTags = (newTags: string[]): void => {
     setTags(newTags)
@@ -45,7 +45,7 @@ export function TagsCard({
             className={cn(
               'invisible group-hover:visible hover:text-primary cursor-pointer icon-[mdi--square-edit-outline] w-5 h-5'
             )}
-            onClick={() => setIsEditDialogOpen(true)}
+            onClick={() => openInformationDialog('tags')}
           ></span>
         </div>
       </div>
@@ -61,8 +61,6 @@ export function TagsCard({
               ))}
         </div>
       </div>
-
-      <TagsDialog gameId={gameId} isOpen={isEditDialogOpen} setIsOpen={setIsEditDialogOpen} />
 
       <SearchTagsDialog
         isOpen={isSearchDialogOpen}

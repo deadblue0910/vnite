@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { useGameState } from '~/hooks'
 import { cn, copyWithToast } from '~/utils'
 import { FilterAdder } from '../../FilterAdder'
-import { ExtraInformationDialog } from './ExtraInformationDialog'
+import { useGameDetailStore } from '../../store'
 import { SearchExtraInformationDialog } from './SearchExtraInformationDialog'
 
 export function ExtraInformationCard({
@@ -18,7 +18,7 @@ export function ExtraInformationCard({
   const [extra, setExtra] = useGameState(gameId, 'metadata.extra')
   const [originalName] = useGameState(gameId, 'metadata.originalName')
   const [isSearchDialogOpen, setIsSearchDialogOpen] = useState(false)
-  const [isEditDialogOpen, setIsEditDialogOpen] = useState(false)
+  const openInformationDialog = useGameDetailStore((state) => state.openInformationDialog)
 
   const handleCopyExtra = (): void => {
     if (!extra || extra.length === 0) return
@@ -71,7 +71,7 @@ export function ExtraInformationCard({
             className={cn(
               'invisible group-hover:visible hover:text-primary cursor-pointer icon-[mdi--square-edit-outline] w-5 h-5'
             )}
-            onClick={() => setIsEditDialogOpen(true)}
+            onClick={() => openInformationDialog('extra')}
           ></span>
         </div>
       </div>
@@ -121,12 +121,6 @@ export function ExtraInformationCard({
             ? extra.flatMap((item) => item.value.map((val) => ({ key: item.key, value: val })))
             : []
         }
-      />
-
-      <ExtraInformationDialog
-        gameId={gameId}
-        isOpen={isEditDialogOpen}
-        setIsOpen={setIsEditDialogOpen}
       />
     </div>
   )

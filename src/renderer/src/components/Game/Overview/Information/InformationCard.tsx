@@ -23,7 +23,7 @@ export function InformationCard({
   const [releaseDate, setReleaseDate] = useGameState(gameId, 'metadata.releaseDate')
   const [genres, setGenres] = useGameState(gameId, 'metadata.genres')
   const [platforms, setPlatforms] = useGameState(gameId, 'metadata.platforms')
-  const setIsEditDialogOpen = useGameDetailStore((s) => s.setIsInformationDialogOpen)
+  const openInformationDialog = useGameDetailStore((s) => s.openInformationDialog)
   const [isSearchDialogOpen, setIsSearchDialogOpen] = useState(false)
 
   const handleCopySummary = (): void => {
@@ -109,7 +109,7 @@ export function InformationCard({
             className={cn(
               'invisible group-hover:visible hover:text-primary cursor-pointer icon-[mdi--square-edit-outline] w-5 h-5'
             )}
-            onClick={() => setIsEditDialogOpen(true)}
+            onClick={() => openInformationDialog('basic')}
           ></span>
         </div>
       </div>

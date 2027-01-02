@@ -3,8 +3,99 @@ import { toast } from 'sonner'
 import { create } from 'zustand'
 import { ipcManager } from '~/app/ipc'
 import { useConfigStore } from '~/stores'
+import { getGameStore } from '~/stores/game/gameStoreFactory'
 
 export type DataSource = 'vndb' | 'igdb' | 'steam' | 'bangumi' | 'ymgal' | 'dlsite' | string
+
+export interface GameAdderStoredSource {
+  source: string
+  id: string
+  link?: string
+}
+
+export interface GameAdderStoredRelatedSite {
+  label: string
+  url: string
+}
+
+const SOURCE_LINK_RULES: Record<string, { hostname?: RegExp; label?: RegExp }> = {
+  bangumi: { hostname: /bangumi\.tv|bgm\.tv/i, label: /bangumi|番组计划/i },
+  ymgal: { hostname: /ymgal\.games/i, label: /ymgal|月幕/i },
+  '2dfan': { hostname: /2dfan\./i, label: /2dfan/i },
+  vndb: { hostname: /vndb\.org/i, label: /vndb/i },
+  steam: { hostname: /steampowered\.com|steamcommunity\.com/i, label: /steam/i },
+  igdb: { hostname: /igdb\.com/i, label: /igdb/i },
+  dlsite: { hostname: /dlsite\.com/i, label: /dlsite/i },
+  erogamescape: { hostname: /erogamescape/i, label: /erogamescape/i },
+  steamgriddb: { hostname: /steamgriddb\.com/i, label: /steamgriddb/i }
+}
+
+function collectStoredRelatedSites(
+  metadata: Record<string, unknown> | undefined
+): GameAdderStoredRelatedSite[] {
+  if (!Array.isArray(metadata?.relatedSites)) return []
+  const sites: GameAdderStoredRelatedSite[] = []
+  const seen = new Set<string>()
+  for (const rawSite of metadata.relatedSites) {
+    if (!rawSite || typeof rawSite !== 'object') continue
+    const site = rawSite as Record<string, unknown>
+    const label = typeof site.label === 'string' ? site.label.trim() : ''
+    const url = typeof site.url === 'string' ? site.url.trim() : ''
+    if (!url && !label) continue
+    const key = `${label}|${url}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    sites.push({ label, url })
+  }
+  return sites
+}
+
+function findRelatedSiteForSource(
+  source: string,
+  sites: GameAdderStoredRelatedSite[]
+): string | undefined {
+  const rule = SOURCE_LINK_RULES[source]
+  if (rule) {
+    for (const site of sites) {
+      let hostname = ''
+      try {
+        hostname = site.url ? new URL(site.url).hostname : ''
+      } catch {
+        hostname = site.url
+      }
+      if (
+        (rule.hostname && rule.hostname.test(hostname)) ||
+        (rule.label && rule.label.test(site.label))
+      ) {
+        return site.url || undefined
+      }
+    }
+  }
+  return sites.find((site) => site.label.toLowerCase().includes(source.toLowerCase()))?.url
+}
+
+function collectStoredSources(
+  metadata: Record<string, unknown> | undefined,
+  relatedSites: GameAdderStoredRelatedSite[]
+): GameAdderStoredSource[] {
+  const bySource = new Map<string, string>()
+  for (const [key, value] of Object.entries(metadata || {})) {
+    if (typeof value !== 'string' || !value.trim()) continue
+    const match = key.match(/^([A-Za-z0-9_]+)Id$/)
+    if (!match) continue
+    let source = match[1]
+    if (source === 'd2fan' || source === '2dfan') source = '2dfan'
+    const existing = bySource.get(source)
+    if (existing === undefined || !existing) {
+      bySource.set(source, value.trim())
+    }
+  }
+  return Array.from(bySource.entries()).map(([source, id]) => ({
+    source,
+    id,
+    link: findRelatedSiteForSource(source, relatedSites)
+  }))
+}
 
 export type GameList = {
   id: string
@@ -37,6 +128,8 @@ interface GameAdderSession {
   backgroundList: string[]
   reviewIds: string[]
   providers: { id: string; name: string }[] | null
+  storedSources: GameAdderStoredSource[]
+  storedRelatedSites: GameAdderStoredRelatedSite[]
 }
 
 export interface GameAdderState extends GameAdderSession {
@@ -65,7 +158,9 @@ function emptySession(): GameAdderSession {
     gameList: [],
     backgroundList: [],
     reviewIds: [],
-    providers: null
+    providers: null,
+    storedSources: [],
+    storedRelatedSites: []
   }
 }
 
@@ -78,15 +173,35 @@ export const useGameAdderStore = create<GameAdderState>((set, get) => ({
     if (get().sessionId !== null) return
     const session = emptySession()
     const sessionId = ++nextSessionId
-    const dataSource = useConfigStore
+    const configuredDataSource = useConfigStore
       .getState()
       .getConfigValue('game.scraper.common.defaultDataSource')
+    const gameDoc = game.dbId ? getGameStore(game.dbId).getState().getData() : null
+    const metadata = gameDoc?.metadata as unknown as Record<string, unknown> | undefined
+    const storedRelatedSites = game.dbId ? collectStoredRelatedSites(metadata) : []
+    const storedSources = game.dbId ? collectStoredSources(metadata, storedRelatedSites) : []
+
+    let dataSource = configuredDataSource
+    let dataSourceId = ''
+    if (game.dbId && storedSources.length > 0) {
+      const preferred = storedSources.find((entry) => entry.source === configuredDataSource)
+      if (preferred) {
+        dataSourceId = preferred.id
+      } else {
+        dataSource = storedSources[0].source
+        dataSourceId = storedSources[0].id
+      }
+    }
+
     set({
       ...session,
       sessionId,
+      storedSources,
+      storedRelatedSites,
       draft: {
         ...session.draft,
         dataSource,
+        dataSourceId,
         ...game
       }
     })
@@ -107,7 +222,16 @@ export const useGameAdderStore = create<GameAdderState>((set, get) => ({
         providers.length &&
         !providers.some((provider) => provider.id === draft.dataSource)
       ) {
-        updateDraft({ dataSource: providers[0].id })
+        const supportedStored = draft.dbId
+          ? storedSources.find((entry) =>
+              providers.some((provider) => provider.id === entry.source)
+            )
+          : undefined
+        if (supportedStored) {
+          updateDraft({ dataSource: supportedStored.source, dataSourceId: supportedStored.id })
+        } else {
+          updateDraft({ dataSource: providers[0].id })
+        }
       }
     } catch (error) {
       if (get().sessionId !== sessionId) return

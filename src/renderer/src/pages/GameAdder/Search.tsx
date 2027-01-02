@@ -6,6 +6,7 @@ import { ipcManager } from '~/app/ipc'
 import { Button } from '~/components/ui/button'
 import { Card } from '~/components/ui/card'
 import { Input } from '~/components/ui/input'
+import { Link } from '~/components/ui/link'
 import {
   Select,
   SelectContent,
@@ -63,9 +64,22 @@ function PathRowWithDb({ gameId }: { gameId: string }): React.JSX.Element | null
   )
 }
 
+const SOURCE_LABELS: Record<string, string> = {
+  bangumi: 'Bangumi',
+  ymgal: 'YMGal / 月幕',
+  '2dfan': '2DFan',
+  vndb: 'VNDB',
+  steam: 'Steam',
+  igdb: 'IGDB',
+  dlsite: 'DLsite',
+  erogamescape: 'Erogamescape',
+  steamgriddb: 'SteamGridDB'
+}
+
 export function Search(): React.JSX.Element {
   const { t } = useTranslation('adder')
-  const { draft, updateDraft, providers, gameList } = useGameAdderStore()
+  const { draft, updateDraft, providers, gameList, storedSources, storedRelatedSites } =
+    useGameAdderStore()
   const hasResults = gameList.length > 0
   const { dbId, dataSource, name, gamePath, dirPath, dataSourceId } = draft
   const [inputName, setInputName] = React.useState(name)
@@ -186,9 +200,98 @@ export function Search(): React.JSX.Element {
     return (): void => cancelAnimationFrame(frame)
   }, [])
 
+  const availableStoredSources = storedSources.filter(
+    (entry) => !providers?.length || providers.some((provider) => provider.id === entry.source)
+  )
+
+  const getProviderName = (source: string): string => {
+    return (
+      providers?.find((provider) => provider.id === source)?.name || SOURCE_LABELS[source] || source
+    )
+  }
+
   return (
-    <div className={cn(hasResults ? 'flex h-[80vh] w-[60vw] flex-col gap-3 p-3' : 'w-[500px]')}>
+    <div
+      className={cn(
+        hasResults ? 'flex h-[80vh] w-[60vw] flex-col gap-3 p-3' : dbId ? 'w-[620px]' : 'w-[500px]'
+      )}
+    >
       {hasResults && <GameList />}
+
+      {dbId && (availableStoredSources.length > 0 || storedRelatedSites.length > 0) && (
+        <Card className={cn('mb-3 shrink-0 space-y-2 p-3 text-sm')}>
+          <div className={cn('space-y-1')}>
+            <div className={cn('font-medium')}>{t('gameAdder.search.storedSources.title')}</div>
+            <div className={cn('text-xs text-muted-foreground')}>
+              {t('gameAdder.search.storedSources.description')}
+            </div>
+          </div>
+          {availableStoredSources.length > 0 ? (
+            <div className={cn('grid grid-cols-2 gap-2')}>
+              {availableStoredSources.map((entry) => {
+                const active = dataSource === entry.source && inputId === entry.id
+                return (
+                  <div
+                    key={`${entry.source}:${entry.id}`}
+                    className={cn(
+                      'flex items-center gap-1 rounded-md border p-1 transition-colors',
+                      active ? 'border-primary bg-primary/10' : 'hover:bg-muted/50'
+                    )}
+                  >
+                    <button
+                      type="button"
+                      className={cn(
+                        'flex min-w-0 flex-1 items-center justify-between gap-2 px-1 text-left'
+                      )}
+                      onClick={() => {
+                        setInputId(entry.id)
+                        updateDraft({ dataSource: entry.source, dataSourceId: entry.id })
+                      }}
+                    >
+                      <span className={cn('shrink-0 font-medium')}>
+                        {getProviderName(entry.source)}
+                      </span>
+                      <span className={cn('truncate text-xs text-muted-foreground')}>
+                        {entry.id}
+                      </span>
+                    </button>
+                    {entry.link && (
+                      <Link
+                        name={t('gameAdder.search.storedSources.openLink')}
+                        url={entry.link}
+                        className={cn('h-auto shrink-0 text-xs')}
+                      />
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          ) : (
+            <div className={cn('text-xs text-muted-foreground')}>
+              {t('gameAdder.search.storedSources.empty')}
+            </div>
+          )}
+
+          {storedRelatedSites.length > 0 && (
+            <div className={cn('space-y-1 border-t pt-2')}>
+              <div className={cn('text-xs font-medium')}>
+                {t('gameAdder.search.storedSources.relatedSites')}
+              </div>
+              <div className={cn('flex flex-col gap-1')}>
+                {storedRelatedSites.map((site, index) => (
+                  <Link
+                    key={`${site.label}-${site.url}-${index}`}
+                    name={site.label ? `${site.label}: ${site.url}` : site.url}
+                    url={site.url}
+                    className={cn('h-auto max-w-full justify-start truncate text-xs')}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
+        </Card>
+      )}
+
       <Card
         className={cn(
           'grid shrink-0 grid-cols-[auto_1fr] gap-x-5 gap-y-2 text-sm items-center',

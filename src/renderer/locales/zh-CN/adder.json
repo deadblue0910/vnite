@@ -56,6 +56,13 @@
         "addSuccess": "添加游戏成功",
         "addError": "添加游戏时出错"
       },
+      "storedSources": {
+        "title": "已记录的数据源与相关网站",
+        "description": "点击已有数据源可填入对应的数据源和 ID，仍需点击“识别”验证后才会继续；也可以在下方搜索框中重新搜索游戏。",
+        "empty": "未找到已记录的数据源 ID",
+        "openLink": "查看条目",
+        "relatedSites": "相关网站链接"
+      },
       "dataSources": {
         "label": "数据来源",
         "none": "无",

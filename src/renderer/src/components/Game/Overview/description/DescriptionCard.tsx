@@ -8,7 +8,6 @@ import { useGameState } from '~/hooks'
 import { cn, copyWithToast } from '~/utils'
 import { createImageViewerRequestFromElements } from '~/utils/image-viewer'
 import { useGameDetailStore } from '../../store'
-import { DescriptionDialog } from './DescriptionDialog'
 import { DescriptionHtmlContent } from './DescriptionHtmlContent'
 import { SearchDescriptionDialog } from './SearchDescriptionDialog'
 
@@ -23,7 +22,7 @@ export function DescriptionCard({
   const [description] = useGameState(gameId, 'metadata.description')
   const [originalName] = useGameState(gameId, 'metadata.originalName')
   const [isSearchDialogOpen, setIsSearchDialogOpen] = useState(false)
-  const [isEditDialogOpen, setIsEditDialogOpen] = useState(false)
+  const openInformationDialog = useGameDetailStore((state) => state.openInformationDialog)
   const openImageViewer = useGameDetailStore((state) => state.openImageViewer)
 
   const [isCollapsed, setIsCollapsed] = useState(false)
@@ -81,7 +80,7 @@ export function DescriptionCard({
             )}
           ></span>
           <span
-            onClick={() => setIsEditDialogOpen(true)}
+            onClick={() => openInformationDialog('description')}
             className={cn(
               'invisible group-hover:visible',
               'hover:text-primary cursor-pointer icon-[mdi--square-edit-outline] w-5 h-5 '
@@ -158,12 +157,6 @@ export function DescriptionCard({
           )}
         </>
       )}
-
-      <DescriptionDialog
-        gameId={gameId}
-        isOpen={isEditDialogOpen}
-        setIsOpen={setIsEditDialogOpen}
-      />
 
       <SearchDescriptionDialog
         isOpen={isSearchDialogOpen}

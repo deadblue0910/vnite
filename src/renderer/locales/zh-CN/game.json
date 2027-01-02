@@ -460,9 +460,72 @@
     "config": {
       "properties": "属性"
     },
+    "metadataEditor": {
+      "title": "编辑游戏信息",
+      "tabs": {
+        "basic": "基本资料",
+        "tags": "分类与标签",
+        "description": "简介",
+        "links": "相关网站",
+        "extra": "附加信息",
+        "ids": "数据源 ID",
+        "characters": "角色",
+        "media": "图片媒体"
+      },
+      "placeholders": {
+        "commaSeparated": "多个条目用逗号或换行分隔",
+        "newlineSeparated": "每行一个图片 URL",
+        "tags": "输入标签，用逗号分隔"
+      },
+      "descriptionHint": "支持直接编辑 HTML 内容、图片和链接。",
+      "links": {
+        "add": "添加相关网站",
+        "name": "网站名称",
+        "url": "网站链接",
+        "empty": "暂无相关网站"
+      },
+      "extra": {
+        "add": "添加附加信息",
+        "key": "键名",
+        "value": "值（多个值用逗号分隔）",
+        "empty": "暂无附加信息"
+      },
+      "idsHint": "数据源 ID 用于更新资料、重新刮削和关联来源；修改 2DFan ID 时会同步兼容字段。",
+      "characters": {
+        "hint": "可手动增删角色、调整顺序，并编辑角色资料、介绍及图片链接。",
+        "add": "添加角色",
+        "empty": "暂无角色",
+        "unnamed": "未命名角色",
+        "moveUp": "上移",
+        "moveDown": "下移",
+        "fields": {
+          "name": "角色名",
+          "nameCn": "中文名",
+          "reading": "假名读音",
+          "relation": "身份/关系",
+          "gender": "性别",
+          "birthday": "生日",
+          "zhSource": "中文介绍来源",
+          "sourceNone": "未指定",
+          "avatarUrl": "头像 URL",
+          "imageUrls": "立绘 URL"
+        }
+      },
+      "mediaHint": "图片修改会立即生效。",
+      "actions": {
+        "save": "保存",
+        "cancel": "取消",
+        "saving": "保存中…",
+        "remove": "移除"
+      },
+      "notifications": {
+        "saved": "元数据已保存",
+        "saveError": "保存元数据失败：{{message}}"
+      }
+    },
     "manage": {
       "title": "管理",
-      "editInfo": "修改基本信息",
+      "editInfo": "编辑游戏信息",
       "editLogo": "编辑徽标",
       "editPlayTime": "修改游玩时间",
       "recalculateLastRunDate": "重新计算最后运行日期",

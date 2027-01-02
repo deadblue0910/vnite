@@ -18,7 +18,7 @@ export function Config({ gameId }: { gameId: string }): React.JSX.Element {
   const { t } = useTranslation('game')
 
   const [isAddCollectionDialogOpen, setIsAddCollectionDialogOpen] = React.useState(false)
-  const setIsInformationDialogOpen = useGameDetailStore((s) => s.setIsInformationDialogOpen)
+  const openInformationDialog = useGameDetailStore((s) => s.openInformationDialog)
   const openPropertiesDialog = useGameDetailStore((state) => state.openPropertiesDialog)
 
   return (
@@ -36,7 +36,7 @@ export function Config({ gameId }: { gameId: string }): React.JSX.Element {
           />
           <ManageMenu
             gameId={gameId}
-            openInformationEditorDialog={() => setIsInformationDialogOpen(true)}
+            openInformationEditorDialog={() => openInformationDialog('basic')}
           />
           <DropdownMenuSeparator />
           <DropdownMenuItem onSelect={() => openPropertiesDialog()}>

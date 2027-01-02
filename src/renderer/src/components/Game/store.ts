@@ -3,6 +3,7 @@ import { persist } from 'zustand/middleware'
 
 import type { GameMemoryViewMode } from '@appTypes/models'
 import type { ImageViewerRequest } from '~/utils/image-viewer'
+import type { MetadataEditorTab } from './MetadataEditor'
 
 export type PropertiesDialogTab = 'launcher' | 'path' | 'media'
 type MemoryPageByView = Record<GameMemoryViewMode, number>
@@ -21,7 +22,9 @@ export interface GameDetailStore {
   setIsStorageSizeDialogOpen: (open: boolean) => void
 
   isInformationDialogOpen: boolean
+  informationDialogTab: MetadataEditorTab
   setIsInformationDialogOpen: (open: boolean) => void
+  openInformationDialog: (tab?: MetadataEditorTab) => void
 
   propertiesDialog: { open: false } | { open: true; defaultTab: PropertiesDialogTab }
   openPropertiesDialog: (defaultTab?: PropertiesDialogTab) => void
@@ -56,7 +59,10 @@ export const useGameDetailStore = create<GameDetailStore>((set) => ({
   setIsStorageSizeDialogOpen: (open): void => set({ isStorageSizeDialogOpen: open }),
 
   isInformationDialogOpen: false,
+  informationDialogTab: 'basic',
   setIsInformationDialogOpen: (open): void => set({ isInformationDialogOpen: open }),
+  openInformationDialog: (tab = 'basic'): void =>
+    set({ isInformationDialogOpen: true, informationDialogTab: tab }),
 
   propertiesDialog: { open: false },
   openPropertiesDialog: (defaultTab = 'launcher') =>

@@ -56,6 +56,13 @@
         "addSuccess": "Successfully added game",
         "addError": "Error adding game"
       },
+      "storedSources": {
+        "title": "Saved Sources & Related Sites",
+        "description": "Click a saved source to fill its data source and ID. You still need to click Recognize to validate it; you can also search for the game below.",
+        "empty": "No saved source IDs found",
+        "openLink": "Open entry",
+        "relatedSites": "Related site links"
+      },
       "dataSources": {
         "label": "Data Sources",
         "none": "None",

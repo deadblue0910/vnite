@@ -460,9 +460,72 @@
     "config": {
       "properties": "Properties"
     },
+    "metadataEditor": {
+      "title": "Edit Game Information",
+      "tabs": {
+        "basic": "Basic",
+        "tags": "Categories & Tags",
+        "description": "Description",
+        "links": "Related Sites",
+        "extra": "Extra Info",
+        "ids": "Source IDs",
+        "characters": "Characters",
+        "media": "Images & Media"
+      },
+      "placeholders": {
+        "commaSeparated": "Separate multiple items with commas or new lines",
+        "newlineSeparated": "One image URL per line",
+        "tags": "Enter tags separated by commas"
+      },
+      "descriptionHint": "Edit HTML content, images and links directly.",
+      "links": {
+        "add": "Add related site",
+        "name": "Site name",
+        "url": "Site URL",
+        "empty": "No related sites"
+      },
+      "extra": {
+        "add": "Add extra information",
+        "key": "Key",
+        "value": "Value (separate multiple values with commas)",
+        "empty": "No extra information"
+      },
+      "idsHint": "Source IDs are used for metadata updates, character scraping and source links. Editing the 2DFan ID also updates its legacy alias.",
+      "characters": {
+        "hint": "Add, remove or reorder characters and edit their details, introductions and image URLs.",
+        "add": "Add character",
+        "empty": "No characters",
+        "unnamed": "Unnamed character",
+        "moveUp": "Move up",
+        "moveDown": "Move down",
+        "fields": {
+          "name": "Name",
+          "nameCn": "Chinese name",
+          "reading": "Kana reading",
+          "relation": "Role",
+          "gender": "Gender",
+          "birthday": "Birthday",
+          "zhSource": "Chinese introduction source",
+          "sourceNone": "Unspecified",
+          "avatarUrl": "Avatar URL",
+          "imageUrls": "Illustration URLs"
+        }
+      },
+      "mediaHint": "Image changes take effect immediately.",
+      "actions": {
+        "save": "Save",
+        "cancel": "Cancel",
+        "saving": "Saving…",
+        "remove": "Remove"
+      },
+      "notifications": {
+        "saved": "Metadata saved",
+        "saveError": "Failed to save metadata: {{message}}"
+      }
+    },
     "manage": {
       "title": "Manage",
-      "editInfo": "Edit Basic Information",
+      "editInfo": "Edit Game Information",
       "editLogo": "Edit Logo",
       "editPlayTime": "Edit Play Time",
       "recalculateLastRunDate": "Recalculate Last Played Date",

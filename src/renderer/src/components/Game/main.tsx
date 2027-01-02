@@ -37,6 +37,7 @@ export function Game({ gameId }: { gameId: string }): React.JSX.Element {
   const lastDetailTab = useGameDetailTabStore((s) => s.lastDetailTab)
   const setLastDetailTab = useGameDetailTabStore((s) => s.setLastDetailTab)
   const isInformationDialogOpen = useGameDetailStore((s) => s.isInformationDialogOpen)
+  const informationDialogTab = useGameDetailStore((s) => s.informationDialogTab)
   const setIsInformationDialogOpen = useGameDetailStore((s) => s.setIsInformationDialogOpen)
   const propertiesDialogState = useGameDetailStore((s) => s.propertiesDialog)
   const closePropertiesDialog = useGameDetailStore((s) => s.closePropertiesDialog)
@@ -204,6 +205,7 @@ export function Game({ gameId }: { gameId: string }): React.JSX.Element {
           gameId={gameId}
           isOpen={isInformationDialogOpen}
           setIsOpen={setIsInformationDialogOpen}
+          defaultTab={informationDialogTab}
         />
       )}
       {isPlayTimeEditorDialogOpen && (

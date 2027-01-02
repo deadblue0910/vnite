@@ -9,6 +9,7 @@ import { SeparatorDashed } from '@ui/separator-dashed'
 import { ipcManager } from '~/app/ipc'
 import { useGameState } from '~/hooks'
 import { cn } from '~/utils'
+import { useGameDetailStore } from '../../store'
 
 function getDisplayName(character: GameCharacter): string {
   return character.nameCn || character.name || character.aliases?.[0] || '?'
@@ -350,6 +351,7 @@ export function CharactersCard({
   const [isCollapsed, setIsCollapsed] = useState(false)
   const [isRefreshing, setIsRefreshing] = useState(false)
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null)
+  const openInformationDialog = useGameDetailStore((state) => state.openInformationDialog)
 
   const list: GameCharacter[] = Array.isArray(characters) ? characters : []
   const selectedCharacter =
@@ -384,6 +386,14 @@ export function CharactersCard({
           )}
         </div>
         <div className={cn('flex items-center gap-3')}>
+          <span
+            title={t('detail.metadataEditor.title')}
+            onClick={() => openInformationDialog('characters')}
+            className={cn(
+              'hover:text-primary cursor-pointer w-5 h-5',
+              'icon-[mdi--square-edit-outline]'
+            )}
+          ></span>
           <span
             title={t('detail.overview.characters.refresh')}
             onClick={() => void handleRefresh()}

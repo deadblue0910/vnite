@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from '~/components/ui/link'
 import { useGameState } from '~/hooks'
 import { cn, copyWithToast } from '~/utils'
-import { RelatedSitesDialog } from './RelatedSitesDialog'
+import { useGameDetailStore } from '../../store'
 import { SearchRelatedSitesDialog } from './SearchRelatedSitesDialog'
 
 export function RelatedSitesCard({
@@ -19,7 +19,7 @@ export function RelatedSitesCard({
   const [relatedSites, setRelatedSites] = useGameState(gameId, 'metadata.relatedSites')
   const [originalName] = useGameState(gameId, 'metadata.originalName')
   const [name] = useGameState(gameId, 'metadata.name')
-  const [isEditDialogOpen, setIsEditDialogOpen] = useState(false)
+  const openInformationDialog = useGameDetailStore((state) => state.openInformationDialog)
   const [isSearchDialogOpen, setIsSearchDialogOpen] = useState(false)
 
   const handleSelectRelatedSites = (newRelatedSites: { label: string; url: string }[]): void => {
@@ -49,7 +49,7 @@ export function RelatedSitesCard({
             className={cn(
               'invisible group-hover:visible hover:text-primary cursor-pointer icon-[mdi--square-edit-outline] w-5 h-5'
             )}
-            onClick={() => setIsEditDialogOpen(true)}
+            onClick={() => openInformationDialog('links')}
           ></span>
         </div>
       </div>
@@ -66,12 +66,6 @@ export function RelatedSitesCard({
               />
             ))}
       </div>
-      <RelatedSitesDialog
-        gameId={gameId}
-        isOpen={isEditDialogOpen}
-        setIsOpen={setIsEditDialogOpen}
-      />
-
       <SearchRelatedSitesDialog
         isOpen={isSearchDialogOpen}
         onClose={() => setIsSearchDialogOpen(false)}
