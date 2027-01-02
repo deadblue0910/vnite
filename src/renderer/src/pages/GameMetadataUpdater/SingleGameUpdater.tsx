@@ -445,9 +445,7 @@ export function SingleGameMetadataUpdater({
       <DialogContent
         showCloseButton={!applying}
         plainBackdrop
-        contentClassName={cn(
-          'top-0 left-0 m-auto h-[86vh] w-[min(1180px,92vw)] translate-x-0 translate-y-0 p-6'
-        )}
+        contentClassName={cn('h-[86vh] w-[min(1180px,92vw)] p-6')}
         className={cn('flex h-full min-h-0 w-full flex-col gap-3')}
       >
         <DialogHeader>
