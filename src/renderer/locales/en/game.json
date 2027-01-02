@@ -463,14 +463,17 @@
     "metadataEditor": {
       "title": "Edit Game Information",
       "tabs": {
-        "basic": "Basic",
-        "tags": "Categories & Tags",
+        "basic": "General",
         "description": "Description",
-        "links": "Related Sites",
-        "extra": "Extra Info",
-        "ids": "Source IDs",
         "characters": "Characters",
-        "media": "Images & Media"
+        "links": "Links & Extra",
+        "media": "Images"
+      },
+      "sections": {
+        "categories": "Categories & Tags",
+        "sourceIds": "Source IDs",
+        "relatedSites": "Related Sites",
+        "extra": "Extra Info"
       },
       "placeholders": {
         "commaSeparated": "Separate multiple items with commas or new lines",
@@ -929,6 +932,21 @@
       "startBatch": "Start Batch Update",
       "updating": "Updating...",
       "batchUpdating": "Batch Updating..."
+    },
+    "comparison": {
+      "description": "Source: {{source}} (ID: {{id}}). Compare current and newly scraped data side by side, and choose which value to keep or apply for each field.",
+      "loading": "Fetching new metadata…",
+      "retry": "Retry",
+      "hint": "Check the left side to keep current data, or the right side to apply new data. The checkbox in each column header selects the whole column.",
+      "selectedCount": "{{count}} new fields selected",
+      "original": "Current Data",
+      "incoming": "New Data",
+      "field": "Field",
+      "sourceId": "Source ID",
+      "empty": "No data",
+      "apply": "Apply Selected",
+      "applying": "Applying…",
+      "noChanges": "No new data selected to apply"
     },
     "notifications": {
       "updating": "Updating game metadata...",

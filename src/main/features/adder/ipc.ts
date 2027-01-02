@@ -1,4 +1,5 @@
 import {
+  ApplySelectedGameMetadataPayload,
   GameImageUpscaleOptions,
   GameMetadataField,
   GameMetadataUpdateMode,
@@ -8,8 +9,10 @@ import { ipcManager } from '~/core/ipc'
 import {
   addGameToDB,
   addGameToDBWithoutMetadata,
+  applySelectedGameMetadata,
   batchUpdateGameMetadata,
   getBatchGameAdderData,
+  previewGameMetadataUpdate,
   updateGameMetadata
 } from './services'
 
@@ -82,6 +85,54 @@ export function setupAdderIPC(): void {
         upscaleOptionsOverride,
         options
       })
+    }
+  )
+
+  ipcManager.handle(
+    'adder:preview-game-metadata',
+    async (
+      _,
+      {
+        dbId,
+        dataSource,
+        dataSourceId,
+        backgroundUrl,
+        upscaleEnabled
+      }: {
+        dbId: string
+        dataSource: string
+        dataSourceId: string
+        backgroundUrl?: string
+        upscaleEnabled?: boolean
+      }
+    ) => {
+      return await previewGameMetadataUpdate({
+        dbId,
+        dataSource,
+        dataSourceId,
+        backgroundUrl,
+        upscaleEnabled
+      })
+    }
+  )
+
+  ipcManager.handle(
+    'adder:apply-selected-game-metadata',
+    async (
+      _,
+      {
+        dbId,
+        dataSource,
+        dataSourceId,
+        payload
+      }: {
+        dbId: string
+        dataSource: string
+        dataSourceId: string
+        payload: ApplySelectedGameMetadataPayload
+      }
+    ) => {
+      await applySelectedGameMetadata({ dbId, dataSource, dataSourceId, payload })
     }
   )
 

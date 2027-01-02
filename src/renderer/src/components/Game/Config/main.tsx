@@ -23,6 +23,15 @@ export function Config({ gameId }: { gameId: string }): React.JSX.Element {
 
   return (
     <>
+      <Button
+        variant="thirdary"
+        size={'icon'}
+        className="non-draggable w-[40px] h-[40px]"
+        title={t('detail.metadataEditor.title')}
+        onClick={() => openInformationDialog('basic')}
+      >
+        <span className={cn('icon-[mdi--square-edit-outline] w-4 h-4')}></span>
+      </Button>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button variant="thirdary" size={'icon'} className="non-draggable w-[40px] h-[40px]">

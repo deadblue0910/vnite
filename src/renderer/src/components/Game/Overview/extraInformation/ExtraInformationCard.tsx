@@ -71,7 +71,7 @@ export function ExtraInformationCard({
             className={cn(
               'invisible group-hover:visible hover:text-primary cursor-pointer icon-[mdi--square-edit-outline] w-5 h-5'
             )}
-            onClick={() => openInformationDialog('extra')}
+            onClick={() => openInformationDialog('links')}
           ></span>
         </div>
       </div>

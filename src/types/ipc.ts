@@ -6,7 +6,12 @@ import {
   EventType
 } from '@appTypes/event'
 import { ReportExportRequest, ReportExportResponse } from '@appTypes/report'
-import { BatchUpdateGameMetadataProgress, OverallScanProgress } from '@appTypes/utils'
+import {
+  ApplySelectedGameMetadataPayload,
+  BatchUpdateGameMetadataProgress,
+  GameMetadataUpdatePreview,
+  OverallScanProgress
+} from '@appTypes/utils'
 import { ProgressInfo, UpdateCheckResult } from 'electron-updater'
 import type { GameMediaType, LauncherPresetApplyResult } from './models'
 import type { MonitorStatus } from './monitor'
@@ -245,6 +250,19 @@ type MainIpcEvents =
         options?: GameMetadataUpdateOptions
       }) => void
       'adder:get-batch-game-adder-data': () => BatchGameInfo[]
+      'adder:preview-game-metadata': (data: {
+        dbId: string
+        dataSource: string
+        dataSourceId: string
+        backgroundUrl?: string
+        upscaleEnabled?: boolean
+      }) => GameMetadataUpdatePreview
+      'adder:apply-selected-game-metadata': (data: {
+        dbId: string
+        dataSource: string
+        dataSourceId: string
+        payload: ApplySelectedGameMetadataPayload
+      }) => void
       'adder:add-game-to-db-without-metadata': (dirPath: string, gamePath: string) => void
       'adder:batch-update-game-metadata': (data: {
         gameIds: string[]

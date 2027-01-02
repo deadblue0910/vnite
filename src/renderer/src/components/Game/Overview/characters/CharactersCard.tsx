@@ -175,7 +175,7 @@ function CharacterDialog({
   const chineseIntro = normalizeCharacterIntro(character.descriptionZh)
   const bangumiIntro = normalizeCharacterIntro(character.description)
   const hasZh = Boolean(chineseIntro)
-  const hasBangumi = Boolean(bangumiIntro && bangumiIntro !== chineseIntro)
+  const hasBangumi = Boolean(!hasZh && bangumiIntro)
   const displayName = getDisplayName(character)
   const images = character.images || []
   const previewImage =

@@ -222,9 +222,14 @@ function finalizeCharacters(characters: GameCharacter[]): GameCharacter[] {
   const usedIds = new Set<string>()
   return characters.map((character, index) => {
     const next = normalizeCharacter(character)
-    if (!next.descriptionZh && isMostlyChinese(next.description)) {
+    if (next.descriptionZh) {
+      // Chinese introduction is the preferred single version; drop the original
+      // Japanese/Bangumi summary once a Chinese introduction is available.
+      next.description = undefined
+    } else if (isMostlyChinese(next.description)) {
       next.descriptionZh = next.description
       next.descriptionZhSource = 'bangumi'
+      next.description = undefined
     }
     if (!next.name && next.nameCn) next.name = next.nameCn
 

@@ -16,15 +16,7 @@ import { cn } from '~/utils'
 import { Media } from '../Config/Properties/Media'
 import { HtmlDescriptionEditor } from '../Overview/description/HtmlDescriptionEditor'
 
-export type MetadataEditorTab =
-  | 'basic'
-  | 'tags'
-  | 'description'
-  | 'links'
-  | 'extra'
-  | 'ids'
-  | 'characters'
-  | 'media'
+export type MetadataEditorTab = 'basic' | 'description' | 'characters' | 'links' | 'media'
 
 type CharacterImageDraft = {
   url: string
@@ -592,12 +584,9 @@ export function MetadataEditorDialog({
 
   const tabItems: Array<{ value: MetadataEditorTab; label: string }> = [
     { value: 'basic', label: t('detail.metadataEditor.tabs.basic') },
-    { value: 'tags', label: t('detail.metadataEditor.tabs.tags') },
     { value: 'description', label: t('detail.metadataEditor.tabs.description') },
-    { value: 'links', label: t('detail.metadataEditor.tabs.links') },
-    { value: 'extra', label: t('detail.metadataEditor.tabs.extra') },
-    { value: 'ids', label: t('detail.metadataEditor.tabs.ids') },
     { value: 'characters', label: t('detail.metadataEditor.tabs.characters') },
+    { value: 'links', label: t('detail.metadataEditor.tabs.links') },
     { value: 'media', label: t('detail.metadataEditor.tabs.media') }
   ]
 
@@ -675,9 +664,9 @@ export function MetadataEditorDialog({
                   placeholder={t('detail.overview.information.empty')}
                 />
               </FieldRow>
-            </TabsContent>
-
-            <TabsContent value="tags" className={cn('space-y-4')}>
+              <div className={cn('border-t pt-4 text-sm font-medium')}>
+                {t('detail.metadataEditor.sections.categories')}
+              </div>
               <FieldRow
                 label={t('detail.overview.information.fields.genres')}
                 hint={t('detail.metadataEditor.placeholders.commaSeparated')}
@@ -708,6 +697,27 @@ export function MetadataEditorDialog({
                   placeholder={t('detail.metadataEditor.placeholders.tags')}
                 />
               </FieldRow>
+              <div className={cn('border-t pt-4 text-sm font-medium')}>
+                {t('detail.metadataEditor.sections.sourceIds')}
+              </div>
+              <div className={cn('text-xs text-muted-foreground')}>
+                {t('detail.metadataEditor.idsHint')}
+              </div>
+              <div className={cn('grid grid-cols-2 gap-x-4 gap-y-3')}>
+                {sourceIdEntries.map((entry) => (
+                  <FieldRow key={entry.field} label={entry.label}>
+                    <Input
+                      value={draft.sourceIds[entry.field] || ''}
+                      onChange={(event) =>
+                        updateDraft({
+                          sourceIds: { ...draft.sourceIds, [entry.field]: event.target.value }
+                        })
+                      }
+                      placeholder={entry.field}
+                    />
+                  </FieldRow>
+                ))}
+              </div>
             </TabsContent>
 
             <TabsContent value="description" className={cn('h-full')}>
@@ -724,7 +734,10 @@ export function MetadataEditorDialog({
               </div>
             </TabsContent>
 
-            <TabsContent value="links" className={cn('space-y-3')}>
+            <TabsContent value="links" className={cn('space-y-4')}>
+              <div className={cn('text-sm font-medium')}>
+                {t('detail.metadataEditor.sections.relatedSites')}
+              </div>
               <Button
                 variant="outline"
                 onClick={() =>
@@ -774,9 +787,10 @@ export function MetadataEditorDialog({
                   ))}
                 </div>
               )}
-            </TabsContent>
 
-            <TabsContent value="extra" className={cn('space-y-3')}>
+              <div className={cn('border-t pt-4 text-sm font-medium')}>
+                {t('detail.metadataEditor.sections.extra')}
+              </div>
               <Button
                 variant="outline"
                 onClick={() => updateDraft({ extra: [...draft.extra, { key: '', valueText: '' }] })}
@@ -818,25 +832,6 @@ export function MetadataEditorDialog({
                   ))}
                 </div>
               )}
-            </TabsContent>
-
-            <TabsContent value="ids" className={cn('space-y-4')}>
-              <div className={cn('text-xs text-muted-foreground')}>
-                {t('detail.metadataEditor.idsHint')}
-              </div>
-              {sourceIdEntries.map((entry) => (
-                <FieldRow key={entry.field} label={entry.label}>
-                  <Input
-                    value={draft.sourceIds[entry.field] || ''}
-                    onChange={(event) =>
-                      updateDraft({
-                        sourceIds: { ...draft.sourceIds, [entry.field]: event.target.value }
-                      })
-                    }
-                    placeholder={entry.field}
-                  />
-                </FieldRow>
-              ))}
             </TabsContent>
 
             <TabsContent value="characters" className={cn('space-y-3')}>

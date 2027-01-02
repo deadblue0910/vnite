@@ -33,6 +33,7 @@ import { UpscaleConfigControl } from '~/components/utils/UpscaleConfigControl'
 import { useConfigState } from '~/hooks'
 import { cn } from '~/utils'
 import { useGameMetadataUpdaterStore } from './store'
+import { SingleGameMetadataUpdater } from './SingleGameUpdater'
 
 export function GameMetadataUpdaterDialog(): React.JSX.Element {
   const {
@@ -113,7 +114,7 @@ export function GameMetadataUpdaterDialog(): React.JSX.Element {
       )
       setAvailableDataSources(availableDataSources)
       if (availableDataSources.length > 0) {
-        if (!availableDataSources.some((ds) => ds.id === dataSource)) {
+        if (gameIds.length > 1 && !availableDataSources.some((ds) => ds.id === dataSource)) {
           setDataSource(availableDataSources[0].id)
         }
       } else {
@@ -303,6 +304,21 @@ export function GameMetadataUpdaterDialog(): React.JSX.Element {
 
   const handleBackToSettings = (): void => {
     setShowProgress(false)
+  }
+
+  if (!isBatchMode) {
+    return (
+      <SingleGameMetadataUpdater
+        open={open}
+        gameId={gameIds[0]}
+        dataSource={dataSource}
+        dataSourceId={dataSourceId}
+        backgroundUrl={backgroundUrl}
+        enableUpscale={enableUpscale}
+        setEnableUpscale={setEnableUpscale}
+        onClose={handleClose}
+      />
+    )
   }
 
   return (

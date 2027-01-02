@@ -45,7 +45,7 @@ export function TagsCard({
             className={cn(
               'invisible group-hover:visible hover:text-primary cursor-pointer icon-[mdi--square-edit-outline] w-5 h-5'
             )}
-            onClick={() => openInformationDialog('tags')}
+            onClick={() => openInformationDialog('basic')}
           ></span>
         </div>
       </div>

@@ -1,12 +1,16 @@
 import {
+  ApplySelectedGameMetadataPayload,
   BatchUpdateResult,
   BatchUpdateResults,
   GameMetadata,
+  GameMetadataComparisonImageField,
+  GameMetadataComparisonSnapshot,
   GameMetadataField,
   GameMetadataScraperFields,
-  GameMediaScraperField,
   GameMetadataUpdateMode,
   GameMetadataUpdateOptions,
+  GameMetadataUpdatePreview,
+  GameMediaScraperField,
   ScraperIdentifier,
   type GameImageUpscaleOptions
 } from '@appTypes/utils'
@@ -277,6 +281,69 @@ export async function batchUpdateGameMetadata({
   }
 }
 
+function getComparisonSourceId(metadata: Record<string, unknown>, dataSource: string): string {
+  const candidates = [`${dataSource}Id`]
+  if (dataSource === '2dfan') candidates.push('d2fanId', '2dfanId')
+  for (const key of candidates) {
+    const value = metadata[key]
+    if (typeof value === 'string' && value.trim()) return value.trim()
+  }
+  return ''
+}
+
+function buildComparisonSnapshot(
+  metadata: Record<string, unknown>,
+  extra: {
+    score: number | null
+    scoreSource: string | null
+    sourceId: string
+    images: Partial<Record<GameMetadataComparisonImageField, string>>
+  }
+): GameMetadataComparisonSnapshot {
+  const stringArray = (value: unknown): string[] =>
+    Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : []
+  const relatedSites = Array.isArray(metadata.relatedSites)
+    ? (metadata.relatedSites as Array<Record<string, unknown>>)
+        .map((site) => ({
+          label: typeof site.label === 'string' ? site.label : '',
+          url: typeof site.url === 'string' ? site.url : ''
+        }))
+        .filter((site) => site.label || site.url)
+    : []
+  const extraInfo = Array.isArray(metadata.extra)
+    ? (metadata.extra as Array<Record<string, unknown>>)
+        .map((item) => ({
+          key: typeof item.key === 'string' ? item.key : '',
+          value: stringArray(item.value)
+        }))
+        .filter((item) => item.key)
+    : []
+  const characters = Array.isArray(metadata.characters)
+    ? (JSON.parse(
+        JSON.stringify(metadata.characters)
+      ) as GameMetadataComparisonSnapshot['characters'])
+    : []
+
+  return {
+    name: typeof metadata.name === 'string' ? metadata.name : '',
+    originalName: typeof metadata.originalName === 'string' ? metadata.originalName : '',
+    releaseDate: typeof metadata.releaseDate === 'string' ? metadata.releaseDate : '',
+    description: typeof metadata.description === 'string' ? metadata.description : '',
+    developers: stringArray(metadata.developers),
+    publishers: stringArray(metadata.publishers),
+    genres: stringArray(metadata.genres),
+    platforms: stringArray(metadata.platforms),
+    tags: stringArray(metadata.tags),
+    relatedSites,
+    extra: extraInfo,
+    characters,
+    score: extra.score,
+    scoreSource: extra.scoreSource,
+    sourceId: extra.sourceId,
+    images: extra.images
+  }
+}
+
 export async function updateGameMetadata({
   dbId,
   dataSource,
@@ -285,7 +352,8 @@ export async function updateGameMetadata({
   backgroundUrl,
   upscaleEnabled,
   upscaleOptionsOverride,
-  options = {}
+  options = {},
+  previewOnly = false
 }: {
   dbId: string
   dataSource: string
@@ -295,7 +363,8 @@ export async function updateGameMetadata({
   upscaleEnabled?: boolean
   upscaleOptionsOverride?: GameImageUpscaleOptions
   options?: GameMetadataUpdateOptions
-}): Promise<void> {
+  previewOnly?: boolean
+}): Promise<void | GameMetadataUpdatePreview> {
   try {
     // Get current game document
     const gameDoc = await GameDBManager.getGame(dbId)
@@ -1034,6 +1103,41 @@ export async function updateGameMetadata({
       usedSources
     )
 
+    if (previewOnly) {
+      const incomingImages: Partial<Record<GameMetadataComparisonImageField, string>> = {}
+      for (const result of imageResults) {
+        if (
+          (result.type === 'cover' ||
+            result.type === 'background' ||
+            result.type === 'logo' ||
+            result.type === 'icon') &&
+          result.urls[0]
+        ) {
+          incomingImages[result.type] = result.urls[0]
+        }
+      }
+      return {
+        gameId: dbId,
+        dataSource,
+        dataSourceId,
+        current: buildComparisonSnapshot(gameDoc.metadata as unknown as Record<string, unknown>, {
+          score: gameDoc.record.score === -1 ? null : gameDoc.record.score,
+          scoreSource: gameDoc.record.scoreSource,
+          sourceId: getComparisonSourceId(
+            gameDoc.metadata as unknown as Record<string, unknown>,
+            dataSource
+          ),
+          images: {}
+        }),
+        incoming: buildComparisonSnapshot(updatedMetadata as unknown as Record<string, unknown>, {
+          score: scoreResult?.score ?? null,
+          scoreSource: scoreResult?.source ?? null,
+          sourceId: dataSourceId,
+          images: incomingImages
+        })
+      }
+    }
+
     // Update game document
     gameDoc.metadata = updatedMetadata
 
@@ -1086,4 +1190,101 @@ export async function updateGameMetadata({
       log.error('[MetadataUpdater] Failed to update game metadata:', error)
     throw error
   }
+}
+
+export async function previewGameMetadataUpdate({
+  dbId,
+  dataSource,
+  dataSourceId,
+  backgroundUrl,
+  upscaleEnabled
+}: {
+  dbId: string
+  dataSource: string
+  dataSourceId: string
+  backgroundUrl?: string
+  upscaleEnabled?: boolean
+}): Promise<GameMetadataUpdatePreview> {
+  const preview = await updateGameMetadata({
+    dbId,
+    dataSource,
+    dataSourceId,
+    fields: ['#all'],
+    backgroundUrl,
+    upscaleEnabled,
+    options: {
+      overwriteExisting: true,
+      updateImages: true,
+      mergeStrategy: 'replace'
+    },
+    previewOnly: true
+  })
+  if (!preview) throw new Error('Failed to prepare metadata preview')
+  return preview
+}
+
+export async function applySelectedGameMetadata({
+  dbId,
+  dataSource,
+  dataSourceId,
+  payload
+}: {
+  dbId: string
+  dataSource: string
+  dataSourceId: string
+  payload: ApplySelectedGameMetadataPayload
+}): Promise<void> {
+  const gameDoc = await GameDBManager.getGame(dbId)
+  if (!gameDoc) throw new Error('Game not found')
+
+  const updatedMetadata = {
+    ...gameDoc.metadata,
+    ...payload.metadata
+  } as unknown as typeof gameDoc.metadata
+  const metadataRecord = updatedMetadata as unknown as Record<string, unknown>
+
+  if (payload.selectedSourceId?.trim()) {
+    const selectedSourceId = payload.selectedSourceId.trim()
+    metadataRecord[`${dataSource}Id`] = selectedSourceId
+    if (dataSource === 'bangumi') metadataRecord.bangumiId = selectedSourceId
+    if (dataSource === 'ymgal') metadataRecord.ymgalId = selectedSourceId
+    if (dataSource === '2dfan') {
+      metadataRecord.d2fanId = selectedSourceId
+      metadataRecord['2dfanId'] = selectedSourceId
+    }
+  }
+
+  gameDoc.metadata = updatedMetadata
+  if (payload.score) {
+    gameDoc.record.score = payload.score.score
+    gameDoc.record.scoreSource = payload.score.scoreSource
+  }
+  await GameDBManager.setGame(dbId, gameDoc)
+
+  for (const [type, url] of Object.entries(payload.images || {})) {
+    if (!url) continue
+    if (type !== 'cover' && type !== 'background' && type !== 'logo' && type !== 'icon') continue
+    try {
+      let imageData: Buffer | string = url
+      if (type === 'background') {
+        imageData = await tryUpscaleGameImage(url, payload.upscaleEnabled)
+      }
+      await GameDBManager.setGameImage(dbId, type, imageData)
+    } catch (error) {
+      log.warn(`[MetadataUpdater] Failed to save selected game image (${type}):`, error)
+    }
+  }
+
+  if (Array.isArray(payload.metadata.characters) && payload.metadata.characters.length > 0) {
+    await cacheGameCharacterAvatars(dbId, payload.metadata.characters).catch((error) => {
+      log.warn('[MetadataUpdater] Failed to cache selected character avatars:', error)
+    })
+  }
+
+  if (typeof payload.metadata.description === 'string') {
+    await cacheDescriptionImages(dbId, payload.metadata.description).catch((error) => {
+      log.warn('[MetadataUpdater] Failed to cache selected description images:', error)
+    })
+  }
+  void dataSourceId
 }

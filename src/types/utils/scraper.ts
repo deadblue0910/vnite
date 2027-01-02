@@ -301,6 +301,52 @@ export interface GameMetadataUpdateOptions {
   sourcesPriority?: string[]
 }
 
+export type GameMetadataComparisonImageField = 'cover' | 'background' | 'logo' | 'icon'
+
+export interface GameMetadataComparisonSnapshot {
+  name: string
+  originalName: string
+  releaseDate: string
+  description: string
+  developers: string[]
+  publishers: string[]
+  genres: string[]
+  platforms: string[]
+  tags: string[]
+  relatedSites: {
+    label: string
+    url: string
+  }[]
+  extra: {
+    key: string
+    value: string[]
+  }[]
+  characters: GameCharacter[]
+  score: number | null
+  scoreSource: string | null
+  sourceId: string
+  images: Partial<Record<GameMetadataComparisonImageField, string>>
+}
+
+export interface GameMetadataUpdatePreview {
+  gameId: string
+  dataSource: string
+  dataSourceId: string
+  current: GameMetadataComparisonSnapshot
+  incoming: GameMetadataComparisonSnapshot
+}
+
+export interface ApplySelectedGameMetadataPayload {
+  metadata: Partial<GameMetadata> & Record<string, unknown>
+  selectedSourceId?: string
+  score?: {
+    score: number
+    scoreSource: string | null
+  } | null
+  images?: Partial<Record<GameMetadataComparisonImageField, string>>
+  upscaleEnabled?: boolean
+}
+
 /**
  * Single game metadata update result
  */
